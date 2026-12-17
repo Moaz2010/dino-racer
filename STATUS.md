@@ -10,7 +10,9 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 
 ## A: Youssef (dinos and animation)
 * Done: placeholder boxes in `src/dinos/dino.js` with the 4 file names wired up.
-* Next: first dino (`dino_trex.glb`, faces -Z, 5 clips), then the egg and item box models.
+* Next (see `docs/agents/dinos-youssef.md`): species table in `DINO_TYPES` (Raptor, Triceratops, Pteranodon,
+  T-Rex: speed, mass, twist), player colours and big name tags, then `dino_trex.glb` with clips idle, run, shove,
+  attack, hit, stunned, sink, knockout, win; ghost state; egg, meteor and item box models with attack motions.
 * Blocked: none.
 
 ## B: Adham (world and graphics)
@@ -18,7 +20,10 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   point-to-point course (`course.js`), with a checkpoint gate at the end of every piece and a checkered finish.
   8 obstacles (`obstacles.js`): rolling boulder, swinging log, stomper foot, steam geyser, tar pit, boost pad
   (custom shader), bone wall, lava strips. Jump ramp with a canyon gap. Preview page: `/world-preview.html`.
-* Next: skybox, lava glow and bloom, particles, textures with normal maps on the road.
+* Next (see `docs/agents/track-adham.md`): grid course (CELL = 12 m, rounded corners, onTrack at 44% of a cell,
+  progressAt), start track (8 straight + 2 random + finish), six turn-sequence pieces with the placement rule,
+  item box spots per piece, the 5 hazards (tar, boost pad, log, bumper, geyser with warning), lava floor world,
+  ghost preview and hazard cursor for the build phase; then bloom, particles, normal maps.
 * Blocked (needs Moaz, C): the game switches from "3 laps" to rounds (team to agree). Gameplay side: piece-pick
   screen each round, use `createCourse(scene, picks)` and `course.rebuild(picks)` instead of `createTrack`,
   give points per `course.checkpoints` passed (first to 5000 wins), apply `course.hazardsAt(pos)` effects

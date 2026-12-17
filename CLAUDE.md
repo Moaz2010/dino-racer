@@ -5,11 +5,17 @@ This file is the short version plus the house rules.
 
 ## The game
 
-An original 3D kart-style racer: you plus 3 AI dinosaurs, one track, 3 laps (jungle start, volcano pass with a
-lava river, canyon jump, finish). Item boxes give one weapon at a time: **Egg Bomb** (thrown forward),
-**Tail Swipe** (side hit), **Roar Wave** (pushes nearby racers back), **Speed Meteor** (boost). Win screen with
-positions and lap times. Three.js + Vite web game, due Sunday 20 December 2026; later the `.glb` art moves to Unreal.
-Gameplay feel takes inspiration from the party racer Make Way (see `docs/reference/makeway-gameplay.md`).
+An original 3D party racer with dinosaurs, played in **rounds** on **one shared top-down screen**: each round the
+players build the track together (a hand of 3 cards: 2 track pieces + 1 hazard, added to the end of a grid
+track over a lava floor), then race. The camera follows the leader; leave the track and you sink and respawn,
+fall **off the screen** and you are **out** for the round. Scoring: round winner **+3**, runner-up **+1**,
+**first to 10** wins the match. **Local couch multiplayer up to 4** (keyboard slots and gamepads, one colour per
+player). Four species (Raptor, Triceratops, Pteranodon, T-Rex) differ in speed, mass and one twist; everyone has
+a **shove**. The four weapons stay **on by default**: item boxes on the course, fired with each player's own
+weapon button: **Egg Bomb** (thrown forward), **Tail Swipe** (side hit), **Roar Wave** (pushes nearby racers
+back), **Speed Meteor** (boost). Three.js + Vite web game, due Sunday 20 December 2026; later the `.glb` art
+moves to Unreal. Mechanics and our prototype numbers: `docs/reference/makeway-breakdown.md` (public-source notes
+in `docs/reference/makeway-gameplay.md`).
 
 ## The team: "I am person A / B / C"
 
