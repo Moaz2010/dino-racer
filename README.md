@@ -16,17 +16,19 @@ npm run dev      # open the link it prints (http://localhost:5173)
 npm run build    # production build into dist/ (must pass before you push)
 ```
 
-Controls: **WASD or arrows** drive, **Space** uses your item, **R** puts you back on the road.
-Open the **Tuning** panel (top right) to change speed, steering, camera, lava flow and sun live.
+Press **Enter** (or click Play) on the start menu. Controls: **WASD or arrows** drive, **Shift** drift (hold while
+turning, release for a boost), **Space** use item, **R** respawn at your last checkpoint, **Esc** pause, **M** mute.
+Open the **Tuning** panel (top right) to change speed, steering, drift, camera, lava flow and sun live.
 The fps counter is in the top-right corner. Target: 60 fps on a normal laptop.
 
-## What is in the grey box
+## What is in the game so far
 
-* A closed test track (`src/world/track.js`) with barrier posts, 8 checkpoint gates (the red one is the start).
-* You (green T-Rex box) plus 3 AI boxes that follow the centre line.
-* Laps (3) and live race position in the HUD.
-* Item boxes (yellow) that give an **Egg Bomb**; Space throws it, a hit spins the racer.
-* Shadows from the sun, and one custom `ShaderMaterial`: the lava strip (`src/world/lava.js`) that slows you down.
+* A closed grey-box test track (`src/world/track.js`) with barrier posts, 8 checkpoint gates (red = start),
+  a lava strip with a custom `ShaderMaterial` (`src/world/lava.js`), a ramp, shadows from the sun.
+* You (green T-Rex box) against 3 AI dinos, 3 laps, countdown, positions, lap times, results screen.
+* Arcade kart physics: acceleration curve, drift boosts, jumps, bumps, off-track slowdown, checkpoint respawn.
+* Item boxes with 4 weapons: **Egg Bomb**, **Tail Swipe**, **Roar Wave**, **Speed Meteor**.
+* Placeholder sounds (beeps) until real files are added in `public/assets/audio/` (names in `src/gameplay/sound.js`).
 * `.glb` swap: drop a model in `public/assets/models/` with the right name and the box becomes the model.
 
 ## Folders (who owns what)

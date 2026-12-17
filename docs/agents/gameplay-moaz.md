@@ -29,6 +29,7 @@ checkpoints, spawn grid, item box spots, ground height. It reads the named empti
 | `laps.js` | Checkpoints in order, laps, lap times, positions |
 | `items.js` | Item boxes and the 4 weapons |
 | `camera.js` | Chase camera with speed FOV |
+| `effects.js` | Boost flame and drift sparks per racer (Adham may replace with particles) |
 | `hud.js`, `hud.css` | HUD, start menu, pause, results |
 | `sound.js` | Sound hooks: placeholder beeps until files exist in `public/assets/audio/` |
 
@@ -42,6 +43,7 @@ checkpoints, spawn grid, item box spots, ground height. It reads the named empti
 
 ## How to test
 * `npm run dev`, press Enter or click Play. Drive (WASD), drift (Shift), use items (Space), pause (Esc).
+* Tuning panel > Gameplay (C) > `autopilot (test)` lets the AI drive your dino: handy to test a whole race.
 * Finish a 3-lap race against the AI and check the results screen.
 * Console (F12) clean, fps near 60. `npm run build` passes.
 

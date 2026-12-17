@@ -6,7 +6,7 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Done: repo, Vite + Three.js skeleton, grey-box prototype (track loop, 8 checkpoint gates, drivable box dino,
   chase camera, 3 AI racers, 3-lap counter and position HUD, item boxes with Egg Bomb thrown by cannon-es
   physics, shadows, lava ShaderMaterial, `.glb` auto swap). `npm run build` passes; tested in Chromium at 60 fps.
-* Not done yet: Tail Swipe, Roar Wave, Speed Meteor, menus, win screen, sound, skybox, particles, bloom, mini-map.
+* Gameplay since then: see C below. Not done yet: real models, skybox, particles, bloom, mini-map, real sounds.
 
 ## A: Youssef (dinos and animation)
 * Done: placeholder boxes in `src/dinos/dino.js` with the 4 file names wired up.
@@ -19,6 +19,23 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Blocked: none.
 
 ## C: Moaz (gameplay)
-* Done: driving, chase camera, AI path following, laps and positions, Egg Bomb, HUD (`src/gameplay/`).
-* Next: tune the driving feel, then the other 3 weapons, start menu, win screen with lap times, sound.
+* Done (Thu 17, built by Claude, tested in Playwright):
+  * Driving: arcade kart physics shared by player and AI (acceleration curve, drift on Shift with blue/orange
+    boost on release, drift hop, ramp jumps with airtime and a stunt-landing boost, grass slowdown, lava slowdown,
+    bumps between racers, off-map respawn at the last checkpoint with an invulnerable blink, R to respawn).
+  * Camera: smooth chase camera that turns with a lag, follows jumps, widens FOV with speed and boost, shakes on hits.
+  * Race: start menu (Play, Controls, graphics features list), 3-2-1-GO countdown, checkpoints in order, 3 laps,
+    positions from track progress, lap times and best lap, wrong-way warning, pause (Esc), results screen.
+  * AI: follows a racing line (inside of corners) with its own lane and wobble, steers around lava, keeps off the
+    walls, mild rubber-banding (+-8%), respawns if stuck, picks up and uses all items with simple rules.
+  * Items: boxes respawn after 3 s; catch-up odds by position; Egg Bomb (cannon-es arc, blast radius), Tail Swipe,
+    Roar Wave, Speed Meteor (boost + ram); hit = spin, hop, then invulnerable blink.
+  * HUD: lap, race time, lap time, best lap, position, item slot, speedometer, drift charge bar.
+  * Sound hooks (`sound.js`): placeholder beeps for every event and an engine hum; real files in
+    `public/assets/audio/<name>.mp3` replace them automatically. M mutes.
+  * Track adapter (`trackData.js`): reads Adham's named empties from `track_main.glb` when present, else grey box.
+* Shared-file changes (announced here): `index.html` (static HUD removed; hud.js builds it), `src/style.css`
+  (trimmed), `src/main.js` (now world + race), `src/core/input.js` (Shift = drift), `vite.config.js`
+  (also lists audio files).
+* Next: play and tune the feel (Tuning panel > Gameplay), real sounds (Kenney CC0), check everything on Adham's track.
 * Blocked: none.
