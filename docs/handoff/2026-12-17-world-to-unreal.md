@@ -210,8 +210,8 @@ whichever holds about 60 fps.
 |---|---|---|---|
 | 1 | Data: DT_World, DT_Pieces, DT_Hazards | done: `b_create_world_data.py` + row JSON (section 2) | makes the 3 row structs, runs the script, checks the rows |
 | 2 | Art: cell meshes, stone textures, M_Stone | done: `b_import_world_art.py` (section 4) | runs it, reads the size check in the Output Log, checks the left turn by eye |
-| 3 | BP_TrackBuilder: start track, AddPiece, CanPlace, Rebuild, spline | numbered node-by-node steps from `course.js` | builds the graph, screenshots |
-| 4 | OnTrack trace and ProgressAt spline | steps | builds, tests with a dino |
+| 3 | BP_TrackBuilder: start track, AddPiece, CanPlace, Rebuild, spline | done: `2026-12-17-bp-trackbuilder.md` (with a test track from the web code) | builds the graph, runs the test |
+| 4 | OnTrack trace and ProgressAt spline | done: in the same file, section 6 | builds, tests with a dino |
 | 5 | M_Lava (Custom node HLSL) and lava floor | done: `.hlsl` + Python script (5b) | runs the script, checks the look and the Stats panel |
 | 6 | Hazards with BPI_HazardTarget (agree the effect struct with Moaz first) | steps, sets table values | builds the 5 children |
 | 7 | Ghost, cursor, item box spots | steps | builds |

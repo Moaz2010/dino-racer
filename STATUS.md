@@ -65,7 +65,10 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   hand, list in the port plan section 2); `unreal/Scripts/b_import_world_art.py` imports the 4 cells and stone
   textures, builds M_Stone and M_Checker, sets the collision and checks size and direction. The finish cell now
   exports as one mesh with two material slots.
-* Next: port step 3, BP_TrackBuilder node-by-node steps (from course.js).
+* Done: port steps 3 and 4 written: `docs/handoff/2026-12-17-bp-trackbuilder.md` (BP_TrackBuilder node by node:
+  grid, placement rule, AddPiece, Rebuild with meshes, spline, spawns, item spots, lava floor size; OnTrack and
+  ProgressAt; a test track with the expected numbers taken from the web code). Not built in Unreal yet.
+* Next: port step 6, hazards (needs Moaz's answer on the ApplyHazard struct).
 * Done: 10 s clip of the lava world, `docs/report/clip/b_lava_world.mp4`.
 * Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
   `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).
