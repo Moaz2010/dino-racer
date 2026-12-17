@@ -54,3 +54,56 @@ export function createChaseCamera(camera, getTarget) {
     },
   };
 }
+
+// ---------------------------------------------------------------- shared leader camera (round mode)
+// One camera for the whole race (one shared couch screen), nearly top-down above the leading dino and slightly
+// ahead of where it is moving. Its scale matches the prototype spec: at 720 px tall the screen shows about
+// 6 grid cells (about 10 px per metre, 120 px per 12 m cell). It never zooms out for the pack: whoever ends up
+// fully outside the screen is out for the round (match.js checks every racer against this camera's view).
+export const leaderCameraTuning = { height: 66, back: 6, lookAhead: 0, lead: 0.08, follow: 8, turnLag: 2.5, fov: 55 };
+
+const focusTmp = new THREE.Vector3();
+
+/** getFocus() -> { point: Vector3 (the leader), velocity: Vector3, heading (road direction) } */
+export function createLeaderCamera(camera, getFocus) {
+  let heading = 0;
+  const target = new THREE.Vector3();
+
+  function place(dt, snap = false) {
+    const f = getFocus();
+    if (!f) return;
+    const T = leaderCameraTuning;
+    let diff = f.heading - heading;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    heading = snap ? f.heading : heading + diff * (1 - Math.exp(-T.turnLag * dt));
+    const fx = -Math.sin(heading);
+    const fz = -Math.cos(heading);
+    // Look a little ahead of the leader (its velocity), never so far that the pack drops off at once.
+    const want = focusTmp.copy(f.point).addScaledVector(f.velocity, T.lead);
+    if (snap) target.copy(want);
+    else target.lerp(want, 1 - Math.exp(-T.follow * dt));
+    camera.position.set(target.x - fx * T.back, target.y + T.height, target.z - fz * T.back);
+    camera.up.set(fx, 0, fz); // screen up = down the road
+    camera.lookAt(target.x + fx * T.lookAhead, target.y, target.z + fz * T.lookAhead);
+    camera.up.set(0, 1, 0);
+    camera.fov = T.fov;
+    camera.updateProjectionMatrix();
+  }
+
+  return { update: (dt) => place(dt), snap: () => place(0, true) };
+}
+
+/** Top-down build view over the end of the course (pick and place phase). */
+export function placeBuildCamera(camera, centre, dt = 0) {
+  const n = centre.count;
+  const end = centre.at(n - 1).pos;
+  const mid = centre.at(Math.max(0, n - 90)).pos;
+  const target = focusTmp.copy(end).lerp(mid, 0.5);
+  const span = Math.max(70, end.distanceTo(mid) * 1.3);
+  const want = new THREE.Vector3(target.x + span * 0.15, span * 1.1, target.z + span * 0.45);
+  if (dt > 0) camera.position.lerp(want, 1 - Math.exp(-3 * dt));
+  else camera.position.copy(want);
+  camera.lookAt(target);
+  camera.fov = THREE.MathUtils.damp(camera.fov, 55, 3, dt || 1);
+  camera.updateProjectionMatrix();
+}

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { tuning } from './racer.js';
 
-const BOOST_COLORS = { blue: 0x4fb3ff, orange: 0xff8a1a, stunt: 0xffe14a, meteor: 0xff4a1a };
+const BOOST_COLORS = { drift: 0x4fb3ff, pad: 0x5cf2ff, stunt: 0xffe14a, meteor: 0xff4a1a };
 
 export function createRacerFx(racer) {
   const group = new THREE.Group();
