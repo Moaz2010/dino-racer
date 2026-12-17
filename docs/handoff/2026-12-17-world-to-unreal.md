@@ -1,0 +1,151 @@
+# Port plan: B's track and world (web to Unreal Blueprint)
+
+From: Adham (B, world) with Claude on the web laptop. For: whoever runs `DinoRacerUE`, and Moaz.
+Reads with: `2026-12-17-web-to-unreal.md` and `2026-12-17-decision-blueprint.md` (Blueprint project, Claude works
+through editor Python, every tunable number in a Data Table or Data Asset).
+
+**The reference is the web code**, all tested on `main`: `src/world/pieces.js` (pieces), `course.js` (grid,
+placement rule, onTrack, progress, ghost, cursor), `hazards.js` (5 hazards), `lava.js` (lava shader),
+`stoneTextures.js` (path textures), `embers.js`, `postfx.js`, `lighting.js`. Open `/world-preview.html` to see how
+anything should look or behave.
+
+## 1. Units and axes (get this right once)
+
+| | Web (Three.js) | Unreal |
+|---|---|---|
+| Length | 1 unit = 1 m | 1 uu = 1 cm (x100) |
+| Up | +Y | +Z |
+| Driving direction at the start | -Z | +X |
+| Right | +X | +Y |
+| Position | (x, y, z) | (X, Y, Z) = (-z, x, y) x 100 |
+| Heading | radians, 0 = -Z, + = left | Yaw degrees = -heading in degrees (+ = right) |
+| Grid cell (cx, cz) | centre (cx, 0, cz) x 12 m | centre (-cz x 1200, cx x 1200, 0) |
+| Grid dir 0 / 1 / 2 / 3 | -Z / -X / +Z / +X | Yaw 0 / -90 / 180 / 90 |
+
+Left stays left and right stays right after the conversion; the lane offsets below keep their signs (+ = right).
+
+## 2. The numbers (one Data Asset and two Data Tables, filled by Python)
+
+**DA_World:** Cell 1200, PathHalfWidth 528 (44% of a cell; on-track limit = drawn path edge), PathTopZ 0,
+LavaZ -90, RacerRadius 120, NoHazardCells 2 (first cells), StartStraightCells 8, StartRandomPieces 2.
+
+**DT_Pieces** (row = piece id; `Moves` is a string of F, L, R; one cell per letter; a finish cell `F` is always
+appended after the last piece):
+
+| Id | Name | Moves | Item rows (cell index: boxes across) |
+|---|---|---|---|
+| straight | Stone Run | FF | 1: 3 |
+| long | Long Causeway | FFF | 1: 3 |
+| left | Left Hook | LF | 1: 2 |
+| right | Right Hook | RF | 1: 2 |
+| sLeft | Snake Left | LR | none |
+| sRight | Snake Right | RL | none |
+| start | Start (not in hands) | FFFFFFFF | 5: 3 |
+
+Item box lanes: 3 across = -320, 0, 320; 2 across = -220, 220 (cm, + = right), at the middle of the cell, Z 120.
+Never on the first 2 cells, the finish cell, or a hazard cell.
+
+**DT_Hazards:**
+
+| Type | Area radius | Default lane | Effect | Values |
+|---|---|---|---|---|
+| tar | 460 | 0 | slow | top speed x0.45 while inside |
+| boostpad | 380 | 0 | boost | top speed x1.45 for 0.9 s |
+| log | 300 (capsule: radius 80, half length 220, tilted 20 degrees) | 200 | wall | solid, bounce |
+| bumper | 220 | 0 | bumper | solid, launch at 1800 cm/s, squash 0.35 s |
+| geyser | 400 | 140 | knockout | only while On; cycle 3 s = Off 1.4, Warn 0.8, On 0.8; offset = cell x 0.77 s |
+
+Default lanes alternate side by cell: `lane x (cell is odd ? -1 : 1)`. With these lanes every solid hazard and the
+geyser leave a free line (tested on 20 random tracks on the web).
+
+## 3. Blueprints (small graphs; most logic is built-in nodes)
+
+**BP_TrackBuilder** (one actor in the level). Variables: `Cells` (array of struct `S_Cell`: GridX, GridY, EntryDir,
+ExitDir, Move, bFinish, HazardType), `Taken` (Set of IntPoint), `Placed` (array of piece id + first cell).
+Components: one Instanced Static Mesh per cell mesh (Straight, TurnLeft, TurnRight, Finish), a **Spline** for the
+centre line, a Box for the lava floor.
+
+Functions (port from `course.js`, same names so the two versions stay comparable):
+1. `NextCell(Prev, Move)`: position = Prev + step of Prev.ExitDir; Exit = Entry turned by the move (L = +1, R = +3,
+   mod 4). Step per dir: 0 (+1, 0), 1 (0, -1), 2 (-1, 0), 3 (0, +1) in Unreal grid X, Y.
+2. `CanPlace(PieceId)`: walk the moves plus one finish `F`; each new cell fails if it is in `Taken`, or if any of
+   its 4 neighbours is in `Taken` and is not the cell it extends from. The current finish cell is left out of
+   `Taken` (it moves). About 20 nodes; the web version is `planCells()` in `course.js`.
+3. `AddPiece(PieceId)`: if CanPlace, remove the finish cell, append the piece cells and a new finish cell, call
+   `Rebuild`.
+4. `Rebuild`: clear instances and spline points; for each cell add one mesh instance (location from section 1,
+   yaw from EntryDir) and its spline points (straight: entry and exit; turn: entry, arc middle, exit, with the
+   arc of radius 600 around the shared corner); place hazards and item box spots.
+5. `DrawHand()`: 2 random pieces that pass CanPlace + 1 random hazard type (fewer pieces if boxed in).
+6. `PlaceHazard(Type, CellIndex)` / `CanPlaceHazard`: cell >= 2, not finish, no hazard yet.
+
+**On track: a line trace, not maths.** The path meshes carry simple collision exactly 528 cm either side of the
+centre (the drawn edge = the on-track limit). `OnTrack(Location)` = Line Trace By Channel straight down from
+Location + 200 Z to Location - 200 Z on a custom channel `Track`; hit = on track. Off = into the lava (Moaz's sink
+and respawn).
+
+**Progress: the spline, no hint needed.** `ProgressAt(Location)` = Find Input Key Closest To World Location, then
+Get Distance Along Spline At Spline Input Key. The web version searches near a hint so a dino cannot cut across
+a bend; in Unreal the placement rule already prevents that. Measured on 25 random tracks filled until stuck: parts
+of the track 3 or more cells apart in the chain are never closer than 16.5 m (centre line to centre line), and a
+plain closest-point search gave the right progress for all 76,975 test points on the path. Segment = the cell the
+distance falls in (keep an array of each cell's start distance).
+
+**BP_Hazard_Base** + children `BP_Hazard_Tar`, `_BoostPad`, `_Log`, `_Bumper`, `_Geyser`. Each reads its row from
+DT_Hazards. Use **overlap events** (Sphere or Capsule component, radius from the table) instead of checking every
+frame. On overlap, call `ApplyHazard(Effect)` through a Blueprint Interface `BPI_HazardTarget`, which Moaz's
+`BP_DinoPawn` implements (he decides what slow, boost, wall, bumper and knockout do; the effect struct carries
+Type, Factor, Duration, Force, Normal and the hazard actor). The geyser keeps `Phase` (Off, Warn, On) on a timer,
+public, so the Pteranodon and ghost rules can read it.
+
+**Ghost and cursor:** ghost = the same cell meshes as a separate ISM with `M_Ghost` (translucent, colour
+parameter: pale stone if it fits, red if not); cursor = a ring mesh plus a bobbing arrow, orange or red.
+
+## 4. Art from the web version (Claude can export these from the web laptop)
+
+* **Cell meshes** as `.glb`, cut from the web path generator so the shape matches exactly: `track_cell_straight`,
+  `track_cell_turn_left`, `track_cell_turn_right`, `track_cell_finish` (12 x 12 m footprint, 10.56 m path,
+  rock sides down to the lava, UVs for the stone set) + simple collision meshes. Into `public/assets/models/`.
+* **Stone textures** as PNG from `stoneTextures.js`: `T_Stone_BaseColor`, `T_Stone_Normal`, `T_Stone_Roughness`
+  (512 px). Import the normal map with **Flip Green Channel ON**: the web map is OpenGL style, Unreal expects
+  DirectX style.
+* **Hazard meshes** (log, bumper, geyser rim, tar puddle) as `.glb` via the same export, or rebuilt as simple
+  meshes in Blender.
+
+## 5. Materials and effects (the graded graphics, in Unreal form)
+
+| Web | Unreal |
+|---|---|
+| Lava ShaderMaterial (`lava.js`) | `M_Lava`: Custom node with the same noise, fbm and cracks code ported from GLSL to HLSL (vec2 to float2, fract to frac, mix to lerp); output to Emissive Color, values above 1 glow. Time from the Time node, tiling from absolute world XY / 3000. |
+| Boost pad chevrons | `M_BoostPad`: Custom node or Panner on a chevron texture, emissive orange. |
+| Bloom (`postfx.js`) | Built in: Post Process Volume (unbound), Bloom intensity about 0.7; emissive above 1 blooms by itself. |
+| Embers (`embers.js`) | Niagara `NS_Embers`: GPU sprites, spawn in a box around the camera, rise 3 to 8 s, colour from white-orange to red, additive. |
+| Lava lighting preset | Directional light warm (FFD2AA), Sky Light, Exponential Height Fog dark red-brown; the lava's emissive lights the path from below if Lumen is on. |
+| Normal-mapped path | `M_Stone` with the three PNGs (one material per object, as our asset rules say). |
+
+**Performance:** the track changes during play, so lights stay Movable (no baking). Lumen makes the lava light the
+path but costs fps on laptops: test Lumen on versus Global Illumination None plus a weak orange fill light, keep
+whichever holds about 60 fps.
+
+## 6. Order (playable at every step) and who does what
+
+| # | Step | Claude (editor Python or web export) | Person in the editor |
+|---|---|---|---|
+| 1 | Data: DA_World, DT_Pieces, DT_Hazards, struct S_Cell | writes the Python that creates and fills them from a JSON exported from the web code | runs it, checks the tables |
+| 2 | Art: cell meshes, stone textures | exports `.glb` and PNG from the web version; Python import with flip green | checks one straight cell runs along +X |
+| 3 | BP_TrackBuilder: start track, AddPiece, CanPlace, Rebuild, spline | numbered node-by-node steps from `course.js` | builds the graph, screenshots |
+| 4 | OnTrack trace and ProgressAt spline | steps | builds, tests with a dino |
+| 5 | M_Lava (Custom node HLSL) and lava floor | writes the HLSL | pastes into a Custom node |
+| 6 | Hazards with BPI_HazardTarget (agree the effect struct with Moaz first) | steps, sets table values | builds the 5 children |
+| 7 | Ghost, cursor, item box spots | steps | builds |
+| 8 | NS_Embers, post process, lighting, M_BoostPad | steps | builds, checks fps |
+
+If time runs short before Sunday: steps 1 to 5 are the must-have (a buildable grid track over lava), then the
+hazards; ghost, cursor and embers can stay web-only. The web build stays the fallback submission.
+
+## 7. Questions for the team
+
+1. Who builds B's Blueprints: Adham on the Unreal laptop, or Moaz with Adham's steps? (Is Unreal installed on
+   Adham's laptop?)
+2. Moaz: is the `ApplyHazard` interface (Type, Factor, Duration, Force, Normal, Hazard) fine for BP_DinoPawn?
+3. Lumen on or off (decide after the fps test in step 8)?

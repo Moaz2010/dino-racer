@@ -43,8 +43,13 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Done: normal-mapped stone path (`stoneTextures.js`): base colour, normal map and roughness map (512 px) all
   generated in code from one height map (running-bond cobbles, bevelled and slightly domed), one shared PBR
   material (`getPathMaterial()`). No downloads, nothing to credit. Preview sliders: path bumps, normal map on/off.
-* Next: plan the Unreal port of pieces, placement rule, hazards and the lava world
-  (docs/handoff/2026-12-17-web-to-unreal.md, decision-blueprint.md).
+* Done: Unreal port plan for the world: `docs/handoff/2026-12-17-world-to-unreal.md` (axes and units, Data
+  Tables with every number, BP_TrackBuilder functions, on-track by line trace, progress by spline, hazards with
+  overlap events and a `BPI_HazardTarget` interface, materials and Niagara, order and who does what).
+* Next: web-side prep for Unreal (export cell meshes and stone PNGs, world data JSON, lava HLSL), then the steps
+  in the plan.
+* Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
+  `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).
 * Blocked: none.
 
 ## C: Moaz (gameplay)
