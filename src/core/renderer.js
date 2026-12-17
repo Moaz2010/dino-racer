@@ -56,7 +56,9 @@ export function createRenderer(container) {
   let composer = null;
   const post = { danger: 0, flash: 0, speed: 0, flashColor: new THREE.Color(1, 1, 1), bloom: null };
   if (usePost) {
-    composer = new EffectComposer(renderer);
+    // 4x MSAA on the HDR scene buffer: the post chain would otherwise lose the canvas antialiasing.
+    const target = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, target);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.6, 0.5, 1.35);
     // Bloom at half resolution: it is a blur anyway, and it keeps laptops near 60 fps.

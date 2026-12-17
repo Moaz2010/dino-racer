@@ -38,6 +38,10 @@ function shared() {
     shadow: keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })),
     steam: keep(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 1, depthWrite: false })),
     ventGlow: keep(new THREE.MeshBasicMaterial({ color: 0xff7a1a })),
+    // Bumper (stomper): a basalt frame with a yellow and black hazard beam and a magma-red foot, so it reads as a
+    // machine from the high camera instead of a grey bar.
+    bumperFoot: keep(new THREE.MeshStandardMaterial({ color: 0xc23b22, roughness: 0.55, emissive: 0x5a0c00, flatShading: true })),
+    hazardBeam: keep(new THREE.MeshStandardMaterial({ map: hazardStripes(), roughness: 0.6 })),
     boulder: keep(new THREE.IcosahedronGeometry(1.8, 1)),
     box: keep(new THREE.BoxGeometry(1, 1, 1)),
     cyl: keep(new THREE.CylinderGeometry(0.5, 0.5, 1, 10)),
@@ -47,6 +51,31 @@ function shared() {
   };
   S.boostMat = keep(makeBoostMaterial());
   return S;
+}
+
+/** Yellow and black diagonal stripes (canvas texture) for the bumper's beam. */
+function hazardStripes() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1c1512';
+  g.fillRect(0, 0, 128, 32);
+  g.fillStyle = '#f2c230';
+  for (let x = -32; x < 160; x += 32) {
+    g.beginPath();
+    g.moveTo(x, 32);
+    g.lineTo(x + 16, 32);
+    g.lineTo(x + 32, 0);
+    g.lineTo(x + 16, 0);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.set(4, 1);
+  t.userData.keep = true;
+  return t;
 }
 
 function mesh(geo, mat, { shadow = true } = {}) {
@@ -162,14 +191,14 @@ function stomper({ halfWidth, period = 2.4, offset = 0 }) {
     post.position.set(sx * postX, (topY + 1) / 2, 0);
     object.add(post);
   }
-  const beam = mesh(s.box, s.darkStone);
+  const beam = mesh(s.box, s.hazardBeam);
   beam.scale.set(postX * 2 + 1.2, 1, 1.4);
   beam.position.y = topY + 0.5;
   object.add(beam);
   // The frame spans the whole road; only the foot (and its shadow) sits in a lane: see setLaneOffset.
 
   const foot = new THREE.Group();
-  const sole = mesh(s.box, s.stone);
+  const sole = mesh(s.box, s.bumperFoot);
   sole.scale.set(3.6, 1.2, 3.2);
   sole.position.y = 0.6;
   foot.add(sole);

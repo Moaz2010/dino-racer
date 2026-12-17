@@ -100,7 +100,7 @@ build camera, 10 s rounds, debug panels on screen, no feedback. What changed, by
   * **Weapons on by default** (item boxes from `course.itemBoxes`, own button: K1 E, K2 Right Ctrl, K3 O,
     K4 Numpad 9, pad Y/LB): Egg Bomb, Tail Swipe, Roar Wave, Speed Meteor; weapon hit = 1 s spin + 1.2 s blink.
     T in the lobby turns items off for a clean race.
-  * **Shared camera:** since Fri 18: 37 m up, 20 m behind, tilted, fov 45, aimed 6 m behind the leader (up to 18 m
+  * **Shared camera:** since Fri 18: 37 m up, 20 m behind, tilted, fov 45, aimed 6 m behind the leader (up to 13 m
     more when the pack stretches); about 27 m of road behind the leader on screen. Off screen (6% past the bottom or
     a side edge) for 0.4 s = out; the bottom edge glows red and name tags pulse before that.
   * **Controls:** K1 WASD + Q shove + E weapon + Left Shift drift; K2 arrows + Right Shift + Right Ctrl; K3 IJKL + U + O;

@@ -250,6 +250,12 @@ export function createHud(handlers) {
       $('banners').appendChild(el);
       setTimeout(() => el.remove(), 2200);
     },
+    /** Clear the banners and the centre message (a new phase starts). */
+    clearMessages() {
+      $('banners').innerHTML = '';
+      center.textContent = '';
+      centerTimer = 0;
+    },
     /** "P1 IS OUT" */
     knockout(r) {
       this.banner(`<b>${esc(r.isHuman ? r.tagName : r.name)}</b> is out`, r.color);
@@ -398,6 +404,7 @@ export function createHud(handlers) {
       el.hidden = !pos;
       if (!pos) return;
       const p = project(pos, camera, 6);
+      p.y -= 56; // well above the model, so you can see what you are dropping
       el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
       el.style.setProperty('--c', color);
       el.classList.toggle('bad', !ok);

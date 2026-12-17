@@ -432,7 +432,7 @@ export function createBuild({ scene, course, data }) {
     /** Points the build camera keeps on screen (the ghost piece, the hazard cursor). */
     extraPoints() {
       const out = ghostPts.length ? [ghostPts[0], ghostPts.at(-1)] : [];
-      if (marker.visible) out.push(marker.position);
+      if (marker.visible) out.push(marker.position, marker.position.clone().add(new THREE.Vector3(0, 0, -22))); // room for its label
       return out;
     },
     get done() {

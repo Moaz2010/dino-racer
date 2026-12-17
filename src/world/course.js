@@ -542,7 +542,10 @@ function buildFinish(c) {
 
 /** White start line at the end of the first cell (dinos start just behind it). */
 function buildStartLine(s) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 - 0.6, 0.8), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6 }));
+  const tex = getCheckerTexture().clone();
+  tex.repeat.set((HALF * 2 - 0.6) / 1.6, 0.8 / 1.6); // 8 squares per 1.6 m, two rows: a real chequered line
+  tex.needsUpdate = true;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 - 0.6, 0.8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.rotation.z = s.heading;
   mesh.position.copy(s.pos).setY(PATH_Y + 0.02);

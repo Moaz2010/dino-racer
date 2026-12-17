@@ -245,7 +245,7 @@ kbd {
 }
 .g-count {
   position: absolute;
-  top: 34%; /* over the empty road ahead: the camera holds the dinos low before GO */
+  top: 31%; /* over the empty road ahead: the camera holds the dinos low before GO */
   left: 50%;
   transform: translate(-50%, -60%);
   font: clamp(120px, 22vw, 260px) / 1 var(--g-display);
@@ -362,6 +362,16 @@ kbd {
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 0 0 3px #5cff7a;
   white-space: nowrap;
+}
+.g-cursor::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -40px;
+  width: 3px;
+  height: 34px;
+  margin-left: -1.5px;
+  background: linear-gradient(var(--c), rgba(255, 255, 255, 0));
 }
 .g-cursor small {
   font: 900 10px/1.4 var(--g-body);

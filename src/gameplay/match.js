@@ -382,7 +382,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
 
   function startCountdown() {
     setBuildLook(false);
-    hud.message('', 0);
+    hud.clearMessages();
     hud.showBuildPanel(false);
     hud.cursor(null);
     items.setSpots();
@@ -409,7 +409,13 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
       // Highest score wins; a tie goes to the better finish this round.
       matchWinner = order.find((r) => r.score === best);
     }
+    hud.clearMessages();
     hud.renderScores(`Round ${round}: ${winner.name} wins the round`, order, '', winner);
+    // A tick for every point as the pips fill in (the pip animation runs 90 ms apart after 400 ms).
+    order.forEach((r, i) => {
+      for (let k = 0; k < (r.round.points || 0); k++) setTimeout(() => sound.play('tick', 0.14), 400 + i * 70 + k * 90 + 250);
+    });
+    setTimeout(() => sound.play('item', 0.12), 1100);
     hud.showScreen('scores');
     timer = 0;
   }
@@ -602,7 +608,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     // Build camera: straight down over the whole course, the ghost piece and the hazard cursor included.
     // First a look at the whole course, then the camera settles on its end, where the next piece goes.
     buildTime += dt;
-    const tail = buildTime < 1.8 ? 0 : course.samples.length - 18 * data.perCell;
+    const tail = buildTime < 1.8 ? 0 : course.samples.length - 11 * data.perCell;
     placeBuildCamera(camera, course.samples, build.extraPoints(), dt, tail);
     setBuildLook(true);
   }

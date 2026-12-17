@@ -61,10 +61,11 @@ export function createChaseCamera(camera, getTarget) {
 // The leader sits a little above the middle, which leaves about 27 m of road behind it on screen: that is the
 // room the pack has before it drops off the bottom edge and is out (match.js warns with a red edge glow first).
 // Play-test change (17 Dec): the old 66 m top-down camera made the dinos specks; this one is about 2.5x closer.
-export const leaderCameraTuning = { height: 37, back: 20, behind: 6, pack: 18, lead: 0.2, follow: 4.5, turnLag: 1.6, fov: 45 };
+export const leaderCameraTuning = { height: 37, back: 20, behind: 6, pack: 13, lead: 0.2, follow: 4.5, turnLag: 1.6, fov: 45 };
 
 const focusTmp = new THREE.Vector3();
 const shakeTmp = new THREE.Vector3();
+const leadNdc = new THREE.Vector3();
 
 /** getFocus() -> { point: Vector3 (the leader), velocity: Vector3, heading (road direction) } */
 export function createLeaderCamera(camera, getFocus) {
@@ -72,6 +73,7 @@ export function createLeaderCamera(camera, getFocus) {
   let shake = 0;
   let fovKick = 0;
   let extra = 0;
+  let bias = 0; // metres the view slides forward to keep a runaway leader on screen
   const target = new THREE.Vector3();
 
   function place(dt, snap = false) {
@@ -88,13 +90,21 @@ export function createLeaderCamera(camera, getFocus) {
     // When the leader breaks away, the camera eases back towards the pack (up to `pack` m) so the chasers
     // get a fair look before they drop off; the leader still stays in the top part of the screen.
     extra = snap ? f.extraBehind || 0 : THREE.MathUtils.damp(extra, f.extraBehind || 0, 2, dt);
-    want.x -= fx * (T.behind + extra);
-    want.z -= fz * (T.behind + extra);
+    want.x -= fx * (T.behind + extra - bias);
+    want.z -= fz * (T.behind + extra - bias);
     want.y = 0;
     if (snap) target.copy(want);
     else target.lerp(want, 1 - Math.exp(-T.follow * dt));
     camera.position.set(target.x - fx * T.back, T.height, target.z - fz * T.back);
     camera.lookAt(target);
+    // Keep the leader at least ~18% below the top edge: if it climbs higher, build up a forward bias (used from
+    // the next frame on); it melts away again once the leader is back in the comfortable zone.
+    if (!snap) {
+      camera.updateMatrixWorld();
+      const y = leadNdc.copy(f.point).project(camera).y;
+      if (y > 0.6) bias = Math.min(20, bias + (y - 0.6) * 90 * dt);
+      else bias = THREE.MathUtils.damp(bias, 0, 0.8, dt);
+    } else bias = 0;
     if (shake > 0) {
       shake = Math.max(0, shake - dt * 2.2);
       const k = shake * shake * 1.6;
