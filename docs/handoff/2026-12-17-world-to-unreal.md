@@ -128,12 +128,38 @@ yet: rebuild them as simple shapes or ask for an export.
 
 | Web | Unreal |
 |---|---|
-| Lava ShaderMaterial (`lava.js`) | `M_Lava`: Custom node with the same noise, fbm and cracks code ported from GLSL to HLSL (vec2 to float2, fract to frac, mix to lerp); output to Emissive Color, values above 1 glow. Time from the Time node, tiling from absolute world XY / 3000. |
+| Lava ShaderMaterial (`lava.js`) | `M_Lava`: **ready**, see 5b. Custom node with `unreal/Shaders/M_Lava_Custom.hlsl` (the web shader ported line by line), built by `unreal/Scripts/b_create_lava_material.py`. |
 | Boost pad chevrons | `M_BoostPad`: Custom node or Panner on a chevron texture, emissive orange. |
 | Bloom (`postfx.js`) | Built in: Post Process Volume (unbound), Bloom intensity about 0.7; emissive above 1 blooms by itself. |
 | Embers (`embers.js`) | Niagara `NS_Embers`: GPU sprites, spawn in a box around the camera, rise 3 to 8 s, colour from white-orange to red, additive. |
 | Lava lighting preset | Directional light warm (FFD2AA), Sky Light, Exponential Height Fog dark red-brown; the lava's emissive lights the path from below if Lumen is on. |
 | Normal-mapped path | `M_Stone` with the three PNGs (one material per object, as our asset rules say). |
+
+### 5b. M_Lava, step by step
+
+**Automatic (preferred):** in the Unreal Editor, Tools > Execute Python Script, pick
+`unreal/Scripts/b_create_lava_material.py`. It creates `/Game/World/Materials/M_Lava` (Unlit, everything in Emissive
+Color), the instance `MI_Lava`, and a 400 x 400 m test plane `LavaFloor_Test` at Z = -90 in the open level. Run it
+again after editing the `.hlsl` file.
+
+**By hand (if the script cannot run):** new Material `M_Lava`, Shading Model Unlit. Add a Custom node: Output Type
+CMOT Float 3, Code = the whole `.hlsl` file, inputs named exactly `UV, Time, FlowSpeed, HotColor, CoolColor, Glow`.
+Wire: Absolute World Position > Component Mask (R, G) > Divide (B = 3000) > UV; Time > Time; Scalar Parameters
+FlowSpeed (0.35) and Glow (1.0); Vector Parameters HotColor (1.0, 0.102, 0.005) and CoolColor (0.023, 0.004, 0.002)
+through their **RGB** pins; Custom > Emissive Color.
+
+**Look settings (Post Process Volume, Infinite Extent on):** Exposure Metering Mode Manual, Exposure Compensation
+about 0 to 1 (auto exposure darkens the screen when it sees bright lava, so fix it), Bloom Intensity about 0.7.
+`Glow` above 1 makes the cracks bloom more.
+
+**Checked on the web laptop:** the HLSL compiles as standard HLSL (glslang, with the helper struct at file scope);
+the colours and numbers match `lava.js`. **Not checked:** Unreal's own shader compiler and the Python script (no
+Unreal here). Look at the material editor's Stats panel for errors after the first run.
+
+**Fallback without code** (if the Custom node will not compile): two Noise nodes (Function Gradient, Levels 4,
+Scale 0.0003 and 0.001) on Absolute World Position, the first panned by Time x 20 in X; Lerp between HotColor x 1.5
+and CoolColor using a SmoothStep (Min 0.33, Max 0.47) of the first noise; add HotColor x 1.8 times
+(1 - abs(second noise x 2 - 1)) ^ 8 for the cracks; multiply by Glow; to Emissive Color. Plainer, but the same idea.
 
 **Performance:** the track changes during play, so lights stay Movable (no baking). Lumen makes the lava light the
 path but costs fps on laptops: test Lumen on versus Global Illumination None plus a weak orange fill light, keep
@@ -147,7 +173,7 @@ whichever holds about 60 fps.
 | 2 | Art: cell meshes, stone textures (done on the web side, section 4) | Python import of the files | checks one straight cell runs along +X |
 | 3 | BP_TrackBuilder: start track, AddPiece, CanPlace, Rebuild, spline | numbered node-by-node steps from `course.js` | builds the graph, screenshots |
 | 4 | OnTrack trace and ProgressAt spline | steps | builds, tests with a dino |
-| 5 | M_Lava (Custom node HLSL) and lava floor | writes the HLSL | pastes into a Custom node |
+| 5 | M_Lava (Custom node HLSL) and lava floor | done: `.hlsl` + Python script (5b) | runs the script, checks the look and the Stats panel |
 | 6 | Hazards with BPI_HazardTarget (agree the effect struct with Moaz first) | steps, sets table values | builds the 5 children |
 | 7 | Ghost, cursor, item box spots | steps | builds |
 | 8 | NS_Embers, post process, lighting, M_BoostPad | steps | builds, checks fps |

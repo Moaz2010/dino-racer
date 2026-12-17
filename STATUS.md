@@ -53,7 +53,11 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Note for Moaz: my hazards are ready (`course.placeHazard`, `hazardsAt` with slow, boost, wall, bumper,
   knockout); `build.js` still builds them from the old `obstacles.js`. For the lava look in the game:
   `createLighting(scene, { preset: 'lava' })` and bloom via `post.asRenderer` in `main.js` (shared file).
-* Next: lava material HLSL for Unreal (Custom node), then the steps in the port plan.
+* Done: Unreal lava material: `unreal/Shaders/M_Lava_Custom.hlsl` (web lava shader ported to a Custom node) and
+  `unreal/Scripts/b_create_lava_material.py` (builds M_Lava, MI_Lava and a test floor). HLSL compiles as plain
+  HLSL; not yet run in Unreal (steps, look settings and a no-code fallback in the port plan, section 5b).
+* Next: the other port steps in docs/handoff/2026-12-17-world-to-unreal.md (data tables script, track builder
+  steps), and my report part.
 * Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
   `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).
 
