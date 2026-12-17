@@ -79,10 +79,10 @@ Functions (port from `course.js`, same names so the two versions stay comparable
 5. `DrawHand()`: 2 random pieces that pass CanPlace + 1 random hazard type (fewer pieces if boxed in).
 6. `PlaceHazard(Type, CellIndex)` / `CanPlaceHazard`: cell >= 2, not finish, no hazard yet.
 
-**On track: a line trace, not maths.** The path meshes carry simple collision exactly 528 cm either side of the
-centre (the drawn edge = the on-track limit). `OnTrack(Location)` = Line Trace By Channel straight down from
-Location + 200 Z to Location - 200 Z on a custom channel `Track`; hit = on track. Off = into the lava (Moaz's sink
-and respawn).
+**On track: a line trace, not maths.** Give the cell meshes "Use Complex Collision As Simple" and put them on a
+custom trace channel `Track`. `OnTrack(Location)` = Line Trace By Channel straight down from Location + 200 Z to
+**Z = -20** (not lower: the rock sides flare outwards below the path top, and a longer trace would hit them just
+outside the edge). Hit = on track, within the 528 cm edge. Off = into the lava (Moaz's sink and respawn).
 
 **Progress: the spline, no hint needed.** `ProgressAt(Location)` = Find Input Key Closest To World Location, then
 Get Distance Along Spline At Spline Input Key. The web version searches near a hint so a dino cannot cut across
@@ -101,16 +101,28 @@ public, so the Pteranodon and ghost rules can read it.
 **Ghost and cursor:** ghost = the same cell meshes as a separate ISM with `M_Ghost` (translucent, colour
 parameter: pale stone if it fits, red if not); cursor = a ring mesh plus a bobbing arrow, orange or red.
 
-## 4. Art from the web version (Claude can export these from the web laptop)
+## 4. Art from the web version (exported, in the repo)
 
-* **Cell meshes** as `.glb`, cut from the web path generator so the shape matches exactly: `track_cell_straight`,
-  `track_cell_turn_left`, `track_cell_turn_right`, `track_cell_finish` (12 x 12 m footprint, 10.56 m path,
-  rock sides down to the lava, UVs for the stone set) + simple collision meshes. Into `public/assets/models/`.
-* **Stone textures** as PNG from `stoneTextures.js`: `T_Stone_BaseColor`, `T_Stone_Normal`, `T_Stone_Roughness`
-  (512 px). Import the normal map with **Flip Green Channel ON**: the web map is OpenGL style, Unreal expects
-  DirectX style.
-* **Hazard meshes** (log, bumper, geyser rim, tar puddle) as `.glb` via the same export, or rebuilt as simple
-  meshes in Blender.
+Made by `src/world/exportUnreal.js` from the web path generator, so the shape matches exactly. Re-export any time:
+`/world-preview.html` > "Export for Unreal" (downloads the files; put them back at the paths below).
+
+| File | What |
+|---|---|
+| `public/assets/models/track_cell_straight.glb` | one 12 x 12 m cell centred on the origin, entered from +Z, driven towards -Z; 10.56 m path, rock sides down to 1.5 m below; material slot `M_Stone` |
+| `public/assets/models/track_cell_turn_left.glb` | same, rounded left turn (radius 6 m around the corner), exits towards -X |
+| `public/assets/models/track_cell_turn_right.glb` | same, right turn, exits towards +X |
+| `public/assets/models/track_cell_finish.glb` | straight cell + checkered plate (`M_Stone`, `M_Checker`) |
+| `public/assets/textures/T_Stone_BaseColor.png` | 512 px, sRGB |
+| `public/assets/textures/T_Stone_Normal_DX.png` | 512 px normal map, **already DirectX style** (green flipped): import as a normal map, no flip needed |
+| `public/assets/textures/T_Stone_Roughness.png` | 512 px, import with sRGB off |
+| `public/assets/textures/T_Checker.png` | finish plate |
+| `unreal/Data/world_b.json` | every number for DA_World, DT_Pieces, DT_Hazards (cm) |
+
+The `.glb` files carry no images (a few KB each); build `M_Stone` from the PNGs. Each cell's texture runs once along
+it (v = 0 to 1), so cells tile without seams in any order (checked by tiling the exported files in the web
+preview). After import, check that a straight cell runs along Unreal +X; if it runs along Y, rotate the import
+by 90 degrees once in the import settings. Hazard meshes (log, bumper, geyser rim, tar puddle) are not exported
+yet: rebuild them as simple shapes or ask for an export.
 
 ## 5. Materials and effects (the graded graphics, in Unreal form)
 
@@ -131,8 +143,8 @@ whichever holds about 60 fps.
 
 | # | Step | Claude (editor Python or web export) | Person in the editor |
 |---|---|---|---|
-| 1 | Data: DA_World, DT_Pieces, DT_Hazards, struct S_Cell | writes the Python that creates and fills them from a JSON exported from the web code | runs it, checks the tables |
-| 2 | Art: cell meshes, stone textures | exports `.glb` and PNG from the web version; Python import with flip green | checks one straight cell runs along +X |
+| 1 | Data: DA_World, DT_Pieces, DT_Hazards, struct S_Cell | writes the Python that creates and fills them from `unreal/Data/world_b.json` | runs it, checks the tables |
+| 2 | Art: cell meshes, stone textures (done on the web side, section 4) | Python import of the files | checks one straight cell runs along +X |
 | 3 | BP_TrackBuilder: start track, AddPiece, CanPlace, Rebuild, spline | numbered node-by-node steps from `course.js` | builds the graph, screenshots |
 | 4 | OnTrack trace and ProgressAt spline | steps | builds, tests with a dino |
 | 5 | M_Lava (Custom node HLSL) and lava floor | writes the HLSL | pastes into a Custom node |

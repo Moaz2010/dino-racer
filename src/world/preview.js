@@ -134,6 +134,12 @@ document.getElementById('reset').onclick = () => {
   refresh({ frame: true });
 };
 document.getElementById('cells').onclick = () => course.showCells((cellsOn = !cellsOn));
+// Downloads the cell meshes, stone textures and world data for the Unreal port (see exportUnreal.js).
+document.getElementById('export').onclick = async () => {
+  const { downloadForUnreal } = await import('./exportUnreal.js');
+  const names = await downloadForUnreal();
+  refresh({ text: `Exported ${names.length} files for Unreal.` });
+};
 
 // ---- Mouse probe: onTrack and progressAt under the cursor
 const ray = new THREE.Raycaster();
@@ -192,4 +198,4 @@ loop.add((dt, time) => {
 loop.start();
 refresh({ frame: true });
 
-if (import.meta.env.DEV) window.__world = { course, scene, camera, controls, drawHand, post, embers, lighting, pathLook };
+if (import.meta.env.DEV) window.__world = { exportUnreal: () => import('./exportUnreal.js'), course, scene, camera, controls, drawHand, post, embers, lighting, pathLook };

@@ -303,6 +303,22 @@ function planCells(course, id) {
   return { cells, ok };
 }
 
+/** Path sizes for other tools (exportUnreal.js): half width, path top and lava height, in metres. */
+export const PATH = { HALF, PATH_Y, LAVA_Y, PER_CELL };
+
+/**
+ * Centre line of one cell at the origin, entered from +Z and driven towards -Z, for move 'F', 'L' or 'R':
+ * n + 1 points { pos, heading }. Used to export the cell meshes for Unreal.
+ */
+export function cellCentreLine(move, n = PER_CELL) {
+  const c = nextCell(null, move);
+  c.geo = cellGeometry(c);
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const { pos, heading } = pointInCell(c, k / n);
+    return { pos: pos.clone(), heading };
+  });
+}
+
 /** Centre-line geometry of one cell: entry and exit points, and for turns the arc centre. */
 function cellGeometry(c) {
   const cx = c.x * CELL;

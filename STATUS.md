@@ -46,8 +46,14 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Done: Unreal port plan for the world: `docs/handoff/2026-12-17-world-to-unreal.md` (axes and units, Data
   Tables with every number, BP_TrackBuilder functions, on-track by line trace, progress by spline, hazards with
   overlap events and a `BPI_HazardTarget` interface, materials and Niagara, order and who does what).
-* Next: web-side prep for Unreal (export cell meshes and stone PNGs, world data JSON, lava HLSL), then the steps
-  in the plan.
+* Done: export for Unreal (`src/world/exportUnreal.js`, preview button "Export for Unreal"): 4 cell meshes
+  (`public/assets/models/track_cell_*.glb`, a few KB each), stone PNGs with a DirectX normal map
+  (`public/assets/textures/T_Stone_*.png`, `T_Checker.png`), every number in `unreal/Data/world_b.json`.
+  Checked by loading them back and tiling a track from them. List in the port plan, section 4.
+* Note for Moaz: my hazards are ready (`course.placeHazard`, `hazardsAt` with slow, boost, wall, bumper,
+  knockout); `build.js` still builds them from the old `obstacles.js`. For the lava look in the game:
+  `createLighting(scene, { preset: 'lava' })` and bloom via `post.asRenderer` in `main.js` (shared file).
+* Next: lava material HLSL for Unreal (Custom node), then the steps in the port plan.
 * Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
   `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).
 
