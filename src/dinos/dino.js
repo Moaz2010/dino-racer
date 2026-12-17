@@ -85,7 +85,7 @@ export const dinoTuning = {
   bumpSquash: 0.45, // how much bump(1) squashes a mass-1 dino
   tagHeight: 3, // name tag anchor above the feet (metres); the tag is drawn above it on screen
   tagSize: 5, // name tag width (metres): readable from the high shared camera
-  displayScale: 1.2, // model size on screen; gameplay's collision circle (radius 1.1 m) does not change
+  displayScale: 1.7, // model size on screen (1.7 since the 17 Dec play-test: readable from the race camera); gameplay's collision circle (radius 1.1 m) does not change
 };
 
 const warned = new Set();
