@@ -20,6 +20,7 @@ const fragmentShader = /* glsl */ `
   uniform float uFlowSpeed;
   uniform vec3 uHot;
   uniform vec3 uCool;
+  uniform vec2 uScale;
   varying vec2 vUv;
 
   // Cheap value noise (no texture needed).
@@ -37,7 +38,7 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    vec2 uv = vUv * vec2(8.0, 2.0);
+    vec2 uv = vUv * uScale;               // how many noise tiles across the plane
     uv.x -= uTime * uFlowSpeed;            // flow along the strip
     float n = fbm(uv + fbm(uv + uTime * 0.2));
     float glow = smoothstep(0.35, 0.75, n);
@@ -51,11 +52,12 @@ const fragmentShader = /* glsl */ `
 /**
  * width runs along `direction` (a flat unit vector), depth across it.
  * `scene` can be the scene or any group (course.js passes its own group so a rebuild removes the lava too).
+ * y: height of the lava surface. scale: noise tiles along and across (bigger planes need more).
  * light: false skips the orange point light (each extra light makes every material slower, so the course
  * uses one light at most).
  * Returns { mesh, material, update(dt, time), contains(worldPos) }.
  */
-export function createLava(scene, { width = 30, depth = 6, position = new THREE.Vector3(), direction = new THREE.Vector3(1, 0, 0), light: withLight = true } = {}) {
+export function createLava(scene, { width = 30, depth = 6, position = new THREE.Vector3(), direction = new THREE.Vector3(1, 0, 0), light: withLight = true, y = 0.12, scale = [8, 2], segments = [80, 10] } = {}) {
   const material = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -64,14 +66,15 @@ export function createLava(scene, { width = 30, depth = 6, position = new THREE.
       uFlowSpeed: { value: 0.35 },
       uHot: { value: new THREE.Color(0xffa020) },
       uCool: { value: new THREE.Color(0x3a0500) },
+      uScale: { value: new THREE.Vector2(...scale) },
     },
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth, 80, 10), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth, ...segments), material);
   mesh.rotation.x = -Math.PI / 2; // lie flat
   mesh.name = 'lava';
   // The parent turns the strip so its length follows `direction`.
   const holder = new THREE.Group();
-  holder.position.copy(position).setY(0.12); // just above the road
+  holder.position.copy(position).setY(y); // default: just above the road
   holder.rotation.y = Math.atan2(-direction.z, direction.x);
   holder.add(mesh);
   scene.add(holder);
