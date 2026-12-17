@@ -10,7 +10,7 @@ import { createDebug } from '../core/debug.js';
 import { createLighting } from './lighting.js';
 import { createPostFX } from './postfx.js';
 import { createEmbers } from './embers.js';
-import { createCourse, drawHand, CELL } from './course.js';
+import { createCourse, drawHand, CELL, getPathMaterial } from './course.js';
 import { PIECES, HAZARD_IDS } from './pieces.js';
 
 const { renderer, scene, camera } = createRenderer(document.getElementById('app'));
@@ -25,6 +25,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 
 const course = createCourse(scene);
+const stoneNormal = getPathMaterial().normalMap;
 let cellsOn = false;
 
 // ---- Item box markers (gameplay spawns the real boxes from course.itemBoxes)
@@ -171,6 +172,13 @@ f.add(lighting.sun, 'intensity', 0, 6).name('sun');
 post.addGui(f);
 embers.addGui(f);
 f.add(course.lavaLook, 'flow', 0, 2).name('lava flow');
+const pathLook = { bumps: 1, normalMap: true };
+f.add(pathLook, 'bumps', 0, 3).name('path bumps').onChange((v) => getPathMaterial().normalScale.set(v, v));
+f.add(pathLook, 'normalMap').name('path normal map').onChange((on) => {
+  const m = getPathMaterial();
+  m.normalMap = on ? stoneNormal : null;
+  m.needsUpdate = true; // the shader changes when a map is added or removed
+});
 f.add(course.lavaLook, 'glow', 0, 2).name('lava glow');
 
 loop.add((dt, time) => {
@@ -184,4 +192,4 @@ loop.add((dt, time) => {
 loop.start();
 refresh({ frame: true });
 
-if (import.meta.env.DEV) window.__world = { course, scene, camera, controls, drawHand, post, embers, lighting };
+if (import.meta.env.DEV) window.__world = { course, scene, camera, controls, drawHand, post, embers, lighting, pathLook };

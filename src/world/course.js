@@ -32,6 +32,7 @@
 import * as THREE from 'three';
 import { CELL, PIECES, START_PIECE, HAZARD_IDS, getPiece } from './pieces.js';
 import { createLava } from './lava.js';
+import { getStoneTextures } from './stoneTextures.js';
 import { createHazard, updateHazardShaders, HAZARDS, hazardLane } from './hazards.js';
 
 export { CELL };
@@ -425,40 +426,21 @@ function rebuild(course) {
 
 // ---------------------------------------------------------------- visuals
 
-let stoneTexture = null;
-/** Canvas texture: cobblestones with dark mortar, darker rock along both edges. Made once. */
-function getStoneTexture() {
-  if (stoneTexture) return stoneTexture;
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#3b332d'; // mortar
-  g.fillRect(0, 0, 256, 256);
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let row = 0; row < 8; row++) {
-    const shift = row % 2 ? 16 : 0;
-    for (let col = -1; col < 8; col++) {
-      const v = 120 + rand() * 50;
-      g.fillStyle = `rgb(${v + 12},${v + 2},${v - 14})`; // warm grey-brown (no red, blue, yellow or green)
-      g.beginPath();
-      g.roundRect(col * 32 + shift + 2, row * 32 + 2, 28, 28, 7);
-      g.fill();
-    }
-  }
-  const edge = g.createLinearGradient(0, 0, 256, 0); // dark rock edges
-  edge.addColorStop(0, 'rgba(25,18,14,0.95)');
-  edge.addColorStop(0.08, 'rgba(25,18,14,0)');
-  edge.addColorStop(0.92, 'rgba(25,18,14,0)');
-  edge.addColorStop(1, 'rgba(25,18,14,0.95)');
-  g.fillStyle = edge;
-  g.fillRect(0, 0, 256, 256);
-  stoneTexture = new THREE.CanvasTexture(c);
-  stoneTexture.wrapS = stoneTexture.wrapT = THREE.RepeatWrapping;
-  stoneTexture.colorSpace = THREE.SRGBColorSpace;
-  stoneTexture.anisotropy = 4;
-  stoneTexture.userData.keep = true;
-  return stoneTexture;
+let pathMaterial = null;
+/** One PBR material for the path (base colour, normal map, roughness map from stoneTextures.js), shared by rebuilds. */
+export function getPathMaterial() {
+  if (pathMaterial) return pathMaterial;
+  const { map, normalMap, roughnessMap } = getStoneTextures();
+  pathMaterial = new THREE.MeshStandardMaterial({
+    map,
+    normalMap,
+    normalScale: new THREE.Vector2(1, 1), // bump strength; the preview has a slider
+    roughnessMap,
+    roughness: 1, // multiplied by the roughness map
+    side: THREE.DoubleSide,
+  });
+  pathMaterial.userData.keep = true;
+  return pathMaterial;
 }
 
 /** The stone path: top surface plus rock sides that drop into the lava. One mesh for the whole course. */
@@ -499,7 +481,7 @@ function buildPath(samples) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: getStoneTexture(), roughness: 0.9, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(geo, getPathMaterial());
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   mesh.name = 'path';
