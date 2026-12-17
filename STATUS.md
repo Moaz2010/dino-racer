@@ -16,19 +16,16 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Blocked: none.
 
 ## B: Adham (world and graphics)
-* Done: round-based course builder. 9 road pieces in 3 zones (`src/world/pieces.js`) that snap together into one
-  point-to-point course (`course.js`), with a checkpoint gate at the end of every piece and a checkered finish.
-  8 obstacles (`obstacles.js`): rolling boulder, swinging log, stomper foot, steam geyser, tar pit, boost pad
-  (custom shader), bone wall, lava strips. Jump ramp with a canyon gap. Preview page: `/world-preview.html`.
-* Next (see `docs/agents/track-adham.md`): grid course (CELL = 12 m, rounded corners, onTrack at 44% of a cell,
-  progressAt), start track (8 straight + 2 random + finish), six turn-sequence pieces with the placement rule,
-  item box spots per piece, the 5 hazards (tar, boost pad, log, bumper, geyser with warning), lava floor world,
-  ghost preview and hazard cursor for the build phase; then bloom, particles, normal maps.
-* Blocked (needs Moaz, C): the game switches from "3 laps" to rounds (team to agree). Gameplay side: piece-pick
-  screen each round, use `createCourse(scene, picks)` and `course.rebuild(picks)` instead of `createTrack`,
-  give points per `course.checkpoints` passed (first to 5000 wins), apply `course.hazardsAt(pos)` effects
-  (knock, wall, slow, lava, launch, boost) and `course.heightAt(i)` for ramps and the jump gap. The course is
-  open (`course.closed = false`), so `% n` index wrapping in ai.js and laps.js must become a clamp.
+* Done: grid course, tasks 1 to 8 of my guide (`src/world/course.js`, `pieces.js`). `CELL = 12` m; stone path
+  with rounded corners over a lava floor (lava shader); `onTrack` (44% of a cell), `progressAt` (searches near
+  the hint), start track (8 straight + 2 random pieces + checkered finish), 6 turn-sequence pieces, placement
+  rule (`canPlace`, `addPiece`), item box spots in `course.itemBoxes`, `drawHand(course)` returns
+  `{ pieces: [2 ids], hazard }` (fewer pieces if the track is boxed in). Tested on 30 random tracks in
+  `/world-preview.html`. Old themed course moved to `archive/world-v1-themed/`.
+* Next: the 5 hazards (task 9: tar, boost pad, log, bumper, geyser with warning, `placeHazard`), ghost preview and
+  hazard cursor, then lava glow, bloom, particles, normal maps.
+* Blocked: none. Note for Moaz: `main.js` still imports `./gameplay/race.js`, which is now in `archive/`, so
+  `npm run build` fails on `main` until the new race code lands.
 
 ## C: Moaz (gameplay)
 * Done (Thu 17, built by Claude, tested in Playwright):
