@@ -1,0 +1,97 @@
+// OWNER: B (world and graphics). Sample custom ShaderMaterial: a scrolling lava strip.
+// This is the starting point for the graded "custom shader". Ideas to grow it:
+// vertex waves, a lava texture or normal map, emissive bloom (post-processing), a water variant.
+import * as THREE from 'three';
+
+const vertexShader = /* glsl */ `
+  uniform float uTime;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vec3 p = position;
+    // Gentle bubbling: lift the surface a little with moving waves.
+    p.z += 0.08 * sin(uv.x * 20.0 + uTime * 2.0) * sin(uv.y * 6.0 + uTime);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  uniform float uTime;
+  uniform float uFlowSpeed;
+  uniform vec3 uHot;
+  uniform vec3 uCool;
+  varying vec2 vUv;
+
+  // Cheap value noise (no texture needed).
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
+    return v;
+  }
+
+  void main() {
+    vec2 uv = vUv * vec2(8.0, 2.0);
+    uv.x -= uTime * uFlowSpeed;            // flow along the strip
+    float n = fbm(uv + fbm(uv + uTime * 0.2));
+    float glow = smoothstep(0.35, 0.75, n);
+    vec3 color = mix(uCool, uHot, glow);
+    color += pow(glow, 6.0) * vec3(1.0, 0.9, 0.4); // bright cracks
+    gl_FragColor = vec4(color, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+/**
+ * width runs along `direction` (a flat unit vector), depth across it.
+ * Returns { mesh, material, update(dt, time), contains(worldPos) }.
+ */
+export function createLava(scene, { width = 30, depth = 6, position = new THREE.Vector3(), direction = new THREE.Vector3(1, 0, 0) } = {}) {
+  const material = new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    uniforms: {
+      uTime: { value: 0 },
+      uFlowSpeed: { value: 0.35 },
+      uHot: { value: new THREE.Color(0xffa020) },
+      uCool: { value: new THREE.Color(0x3a0500) },
+    },
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth, 80, 10), material);
+  mesh.rotation.x = -Math.PI / 2; // lie flat
+  mesh.name = 'lava';
+  // The parent turns the strip so its length follows `direction`.
+  const holder = new THREE.Group();
+  holder.position.copy(position).setY(0.12); // just above the road
+  holder.rotation.y = Math.atan2(-direction.z, direction.x);
+  holder.add(mesh);
+  scene.add(holder);
+  holder.updateMatrixWorld(true);
+
+  // Lava glows: a warm light above it.
+  const light = new THREE.PointLight(0xff6a00, 30, 30, 1.5);
+  light.position.copy(position).setY(3);
+  scene.add(light);
+
+  const inverse = new THREE.Matrix4();
+  const local = new THREE.Vector3();
+  return {
+    mesh,
+    material,
+    update(dt, time) {
+      material.uniforms.uTime.value = time;
+    },
+    /** True when a world position is over the lava strip (gameplay uses this). */
+    contains(worldPos) {
+      inverse.copy(mesh.matrixWorld).invert();
+      local.copy(worldPos).applyMatrix4(inverse);
+      return Math.abs(local.x) < width / 2 && Math.abs(local.y) < depth / 2;
+    },
+  };
+}
