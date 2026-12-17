@@ -1,7 +1,7 @@
 // SHARED (core). The game loop: calls every update(dt, time) you register, then renders.
 import * as THREE from 'three';
 
-export function createLoop({ renderer, scene, camera, stats }) {
+export function createLoop({ renderer, scene, camera, stats, render }) {
   const timer = new THREE.Timer();
   timer.connect(document); // pauses cleanly when the tab is hidden
   const updaters = [];
@@ -13,7 +13,8 @@ export function createLoop({ renderer, scene, camera, stats }) {
     const dt = Math.min(timer.getDelta(), 1 / 20);
     const time = timer.getElapsed();
     for (const fn of updaters) fn(dt, time);
-    renderer.render(scene, camera);
+    if (render) render(time);
+    else renderer.render(scene, camera);
     stats?.end();
   }
 

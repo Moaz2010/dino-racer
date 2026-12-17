@@ -3,8 +3,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #1b2430;
-  font-family: system-ui, sans-serif;
+  background: #1a0f0c;
+  font-family: Nunito, system-ui, sans-serif;
 }
 
 #app canvas {
