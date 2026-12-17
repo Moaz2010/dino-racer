@@ -51,7 +51,7 @@ function addOutline(dino, color) {
     const meshes = [];
     model.traverse((o) => o.isSkinnedMesh && meshes.push(o));
     for (const m of meshes) {
-      const hull = new THREE.SkinnedMesh(m.geometry, mat);
+      const hull = new THREE.SkinnedMesh(smoothNormals(m.geometry), mat);
       hull.bind(m.skeleton, m.bindMatrix);
       hull.position.copy(m.position);
       hull.quaternion.copy(m.quaternion);
@@ -61,6 +61,38 @@ function addOutline(dino, color) {
       m.parent.add(hull);
     }
   });
+}
+
+/**
+ * Copy of a geometry whose normals are averaged over every vertex at the same position. The low-poly dinos have
+ * hard edges (split normals); pushing those apart would tear the outline into spikes.
+ */
+const smoothCache = new WeakMap();
+function smoothNormals(geo) {
+  if (smoothCache.has(geo)) return smoothCache.get(geo);
+  const out = geo.clone();
+  const pos = out.attributes.position;
+  const nrm = out.attributes.normal;
+  const sum = new Map();
+  const key = (i) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i);
+    const v = sum.get(k) || [0, 0, 0];
+    v[0] += nrm.getX(i);
+    v[1] += nrm.getY(i);
+    v[2] += nrm.getZ(i);
+    sum.set(k, v);
+  }
+  const n = new THREE.Vector3();
+  const smooth = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const v = sum.get(key(i));
+    n.set(v[0], v[1], v[2]).normalize();
+    smooth.set([n.x, n.y, n.z], i * 3);
+  }
+  out.setAttribute('normal', new THREE.BufferAttribute(smooth, 3));
+  smoothCache.set(geo, out);
+  return out;
 }
 
 /** createDino for known types; a coloured placeholder box for species Youssef has not added yet. */
@@ -172,7 +204,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
   let lobbyTime = 0;
   const lobbyLook = new THREE.Vector3();
   function lobbyFrame() {
-    const s = data.centre.at(Math.min(data.centre.count - 1, (data.spawnIndex || 0) + 40));
+    const s = data.centre.at(Math.min(data.centre.count - 1, (data.spawnIndex || 0) + 28));
     const fwd = s.tangent.clone().setY(0).normalize();
     return { pos: s.pos, fwd, side: s.side, heading: Math.atan2(-fwd.x, -fwd.z) };
   }
@@ -703,7 +735,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     hud.scoresHint(
       matchWinner
         ? `${matchWinner.name} reaches ${TARGET_SCORE}!`
-        : ready ? `Next round in ${left} s (shove or Enter to go now)` : '',
+        : ready ? `Round ${round + 1} in ${left} s (shove or Enter to go now)` : `Round ${round + 1} next: a new hand of cards for everyone`,
     );
     const skip = ready && (keyPressed('Enter') || keyPressed('Space') || humans.some((h) => pressed(h.device, 'confirm')));
     if (timer > SCORES_AUTO || skip || (settings.autopilot && timer > SCORES_MIN)) {

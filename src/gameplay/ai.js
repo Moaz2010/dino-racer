@@ -127,11 +127,11 @@ export function updateAIControls(racer, brain, dt, time, data, gap = 0) {
  * from firing the instant anyone is in range.
  */
 export function aiWantsShove(racer, racers, data, dt, raceTime) {
-  if (racer.shoveCooldown > 0 || racer.stun > 0 || raceTime < 2.5) return false;
+  if (racer.shoveCooldown > 0 || racer.stun > 0 || raceTime < 2.5 || racer.fresh > 1.5) return false;
   const reach = tuning.shoveRange * (racer.species.shoveReach || 1);
   const fwd = racer.forward(new THREE.Vector3());
   for (const r of racers) {
-    if (r === racer || r.out || r.sink > 0 || r.ghost > 0) continue;
+    if (r === racer || r.out || r.sink > 0 || r.ghost > 0 || r.fresh > 0) continue;
     const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
     const dist = to.length();
     if (dist > reach || dist < 0.01) continue;

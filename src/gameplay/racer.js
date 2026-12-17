@@ -121,7 +121,7 @@ export function resetRacer(racer, spawn, data) {
   racer.lastCheckpointIdx = racer.trackIndex;
   Object.assign(racer, {
     speed: 0, vy: 0, groundVy: 0, grounded: true, airtime: 0, driftYaw: 0, boost: 0, boostKind: null,
-    stun: 0, spin: false, invuln: 0, ghost: 0, sink: 0, sinkCause: '', respawnTimer: 0, out: false,
+    stun: 0, spin: false, invuln: 0, ghost: 0, fresh: 0, sink: 0, sinkCause: '', respawnTimer: 0, out: false,
     nextCheckpoint: 0, finished: false, finishTime: 0, finishPlace: 0, item: null, itemHeld: 0, shoveCooldown: 0,
   });
   racer.vel.set(0, 0, 0);
@@ -192,6 +192,7 @@ export function respawn(racer, point) {
   Object.assign(racer, {
     speed: 0, vy: 0, grounded: true, airtime: 0, sink: 0, respawnTimer: 0, sinkCause: '', spin: false,
     stun: tuning.respawnStun, ghost: tuning.ghostTime + tuning.respawnStun,
+    fresh: 3, // seconds the AI leaves a respawned dino alone (stops two AIs shoving each other in forever)
   });
   racer.dino.root.visible = true;
 }
@@ -233,6 +234,7 @@ export function integrateRacer(racer, controls, dt, { data, events }) {
     }
   } else if (racer.invuln > 0) racer.invuln -= dt;
   if (racer.ghost > 0) racer.ghost -= dt;
+  if (racer.fresh > 0) racer.fresh -= dt;
   if (racer.shoveCooldown > 0) racer.shoveCooldown -= dt;
   if (racer.boost > 0) {
     racer.boost -= dt;

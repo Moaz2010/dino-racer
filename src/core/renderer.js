@@ -92,10 +92,11 @@ export function createRenderer(container) {
 
   // Adaptive quality: if a laptop cannot hold about 55 fps, first render the post chain at a lower resolution,
   // then drop the bloom. Checked over 2 s windows; never steps back up (no flicker between levels).
-  const quality = { level: 0, last: 0, frames: 0, time: 0 };
+  const quality = { level: 0, last: 0, frames: 0, time: 0, start: performance.now() };
   function adapt() {
     const now = performance.now();
-    if (quality.last) {
+    if (now - quality.start < 5000) return; // skip the first seconds (shaders compile, models load)
+    if (quality.last && now - quality.last < 250) {
       quality.time += now - quality.last;
       quality.frames++;
     }
