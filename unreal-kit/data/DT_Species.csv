@@ -1,0 +1,6 @@
+Name,DisplayName,SpeedMult,Mass,ShoveReachMult,ShoveStunMult,CanGlide,Ability,ModelFile,LobbyOrder
+raptor,Raptor,1.12,0.8,1,1,false,"Fastest, easiest to shove",dino_raptor.glb,0
+triceratops,Triceratops,0.92,1.5,1,1,false,"Shoves hardest, hardest to move",dino_triceratops.glb,1
+pteranodon,Pteranodon,1,0.9,1,1,true,Glides over tar and geysers,dino_pteranodon.glb,2
+trex,T-Rex,1,1.2,1.3571,1,false,Shove reaches further,dino_trex.glb,3
+stegosaurus,Stegosaurus,0.97,1.35,1,2,false,Spiked shove stuns longer,dino_stegosaurus.glb,4
