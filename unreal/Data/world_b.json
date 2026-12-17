@@ -134,8 +134,8 @@
       "Radius": 220,
       "DefaultLane": 0,
       "LaneAlternates": true,
-      "Effect": "bumper",
-      "Force": 1800,
+      "Effect": "knock",
+      "Force": 1400,
       "SquashTime": 0.35
     },
     {
@@ -143,7 +143,7 @@
       "Radius": 400,
       "DefaultLane": 140,
       "LaneAlternates": true,
-      "Effect": "knockout",
+      "Effect": "launch",
       "Period": 3,
       "Warn": 0.8,
       "On": 0.8,

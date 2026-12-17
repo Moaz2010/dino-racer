@@ -52,8 +52,8 @@ Never on the first 2 cells, the finish cell, or a hazard cell.
 | tar | 460 | 0 | slow | top speed x0.45 while inside |
 | boostpad | 380 | 0 | boost | top speed x1.45 for 0.9 s |
 | log | 300 (capsule: radius 80, half length 220, tilted 20 degrees) | 200 | wall | solid, bounce |
-| bumper | 220 | 0 | bumper | solid, launch at 1800 cm/s, squash 0.35 s |
-| geyser | 400 | 140 | knockout | only while On; cycle 3 s = Off 1.4, Warn 0.8, On 0.8; offset = cell x 0.77 s |
+| bumper | 220 | 0 | knock | thrown away (Moaz: strength 1400 x 1.6 / sqrt(mass) cm/s), squash 0.35 s |
+| geyser | 400 | 140 | launch | only while On; cycle 3 s = Off 1.4, Warn 0.8, On 0.8; offset = cell x 0.77 s |
 
 Default lanes alternate side by cell: `lane x (cell is odd ? -1 : 1)`. With these lanes every solid hazard and the
 geyser leave a free line (tested on 20 random tracks on the web).
@@ -122,10 +122,13 @@ of the track 3 or more cells apart in the chain are never closer than 16.5 m (ce
 plain closest-point search gave the right progress for all 76,975 test points on the path. Segment = the cell the
 distance falls in (keep an array of each cell's start distance).
 
+**Update:** Moaz's kit (`unreal-kit/blueprints/BP_Hazard.md`, on main) already designs this as `GetHit` returning
+`S_HazardHit` (pure maths, no overlap events). Use his design; the paragraph below was the first idea.
+
 **BP_Hazard_Base** + children `BP_Hazard_Tar`, `_BoostPad`, `_Log`, `_Bumper`, `_Geyser`. Each reads its row from
 DT_Hazards. Use **overlap events** (Sphere or Capsule component, radius from the table) instead of checking every
 frame. On overlap, call `ApplyHazard(Effect)` through a Blueprint Interface `BPI_HazardTarget`, which Moaz's
-`BP_DinoPawn` implements (he decides what slow, boost, wall, bumper and knockout do; the effect struct carries
+`BP_DinoPawn` implements (he decides what slow, boost, wall, knock and launch do; the effect struct carries
 Type, Factor, Duration, Force, Normal and the hazard actor). The geyser keeps `Phase` (Off, Warn, On) on a timer,
 public, so the Pteranodon and ghost rules can read it.
 
@@ -224,5 +227,5 @@ hazards; ghost, cursor and embers can stay web-only. The web build stays the fal
 
 1. Who builds B's Blueprints: Adham on the Unreal laptop, or Moaz with Adham's steps? (Is Unreal installed on
    Adham's laptop?)
-2. Moaz: is the `ApplyHazard` interface (Type, Factor, Duration, Force, Normal, Hazard) fine for BP_DinoPawn?
+2. ~~Moaz: is the `ApplyHazard` interface fine?~~ Answered by his kit: use `GetHit` / `S_HazardHit` (BP_Hazard.md).
 3. Lumen on or off (decide after the fps test in step 8)?

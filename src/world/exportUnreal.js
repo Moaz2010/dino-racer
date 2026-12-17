@@ -129,8 +129,8 @@ function worldData() {
         tar: { Effect: 'slow', Factor: 0.45 },
         boostpad: { Effect: 'boost', Factor: 1.45, Duration: 0.9 },
         log: { Effect: 'wall', CapsuleRadius: 80, CapsuleHalfLength: cm(h.radius - 0.8), TiltDegrees: 20 },
-        bumper: { Effect: 'bumper', Force: 1800, SquashTime: 0.35 },
-        geyser: { Effect: 'knockout', Period: GEYSER.period, Warn: GEYSER.warn, On: GEYSER.on, OffsetPerCell: 0.77 },
+        bumper: { Effect: 'knock', Force: 1400, SquashTime: 0.35 },
+        geyser: { Effect: 'launch', Period: GEYSER.period, Warn: GEYSER.warn, On: GEYSER.on, OffsetPerCell: 0.77 },
       }[type],
     })),
   };

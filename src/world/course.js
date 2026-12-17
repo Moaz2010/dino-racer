@@ -21,7 +21,7 @@
 //   hazards                 [{ type, cell, pos, radius, phase }] placed hazards (geyser phase: off, warn, on)
 //   canPlaceHazard(type, cell)  true on any cell but the first 2, the finish cell and a cell with a hazard
 //   placeHazard(type, cell)     put one there (returns the hazard, or null); item boxes on that cell go away
-//   hazardsAt(pos)          effects for a dino at pos: slow | boost | wall | bumper | knockout (see hazards.js)
+//   hazardsAt(pos)          effects for a dino at pos: slow | boost | wall | knock | launch (see hazards.js)
 //   lava.contains(pos)      true off the path (old API: everything that is not path is lava)
 //   showGhost(id)           build phase: see-through cells of piece `id` at the track end, red if it does not
 //                           fit; showGhost(null) hides it. Returns canPlace(id).
@@ -182,6 +182,7 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
         const e = h.hits(position);
         if (e) {
           e.hazard = h;
+          e.obstacle = h.type; // racer.js keys "first touch" and sound events on this
           out.push(e);
         }
       }

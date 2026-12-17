@@ -9,9 +9,11 @@
 //   tar       { type: 'slow',     factor: 0.45 }                    top speed x0.45 while inside
 //   boostpad  { type: 'boost',    factor: 1.45, duration: 0.9 }     top speed x1.45 for 0.9 s
 //   log       { type: 'wall',     normal, push }                    solid: move by `push`, bounce off `normal`
-//   bumper    { type: 'bumper',   normal, push, force: 18 }         solid: launched along `normal` at `force` m/s
-//   geyser    { type: 'knockout' }                                  only while erupting (phase 'on')
-// Every effect also carries `hazard` (this object), so gameplay can read hazard.type and hazard.phase
+//   bumper    { type: 'knock',    dir, strength: 14, normal, push } thrown away along `dir` (racer.js: strength x 1.6 / sqrt(mass) m/s)
+//   geyser    { type: 'launch' }                                    only while erupting (phase 'on'): knocked out
+// (The names match Moaz's racer.js applyHazards, so course.hazardsAt can replace the old obstacles directly.)
+// Every effect also carries `hazard` (this object) and `obstacle` (its type name, as the old obstacles did),
+// so gameplay can read hazard.type and hazard.phase
 // (for the Pteranodon gliding over tar and geysers, and for ghosts being immune to geysers).
 //
 // What each trap is (piece = tool and weapon), and the skilled line through it:
@@ -65,6 +67,7 @@ export function createHazard(parent, type, s, cell, lane) {
   h.type = type;
   h.cell = cell;
   h.pos = pos;
+  h.position = pos; // same vector, under the name gameplay's AI list uses (courseData.js obstacles)
   h.lane = lane;
   h.radius = def.radius;
   h.phase ??= 'on'; // only the geyser changes phase
@@ -229,7 +232,7 @@ function bumper(pos, s, def) {
       const normal = new THREE.Vector3(p.x - pos.x, 0, p.z - pos.z);
       if (normal.lengthSq() < 1e-6) normal.copy(s.tangent).negate();
       normal.normalize();
-      return { type: 'bumper', normal, push: normal.clone().multiplyScalar(min - d), force: 18 };
+      return { type: 'knock', dir: normal, strength: 14, normal, push: normal.clone().multiplyScalar(min - d) };
     },
   };
 }
@@ -288,7 +291,7 @@ function geyser(pos, s, def, cell) {
       }
     },
     hits(p) {
-      return h.phase === 'on' && flatDist(p, pos) < def.radius ? { type: 'knockout' } : null;
+      return h.phase === 'on' && flatDist(p, pos) < def.radius ? { type: 'launch' } : null;
     },
   };
   return h;

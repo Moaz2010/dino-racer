@@ -68,7 +68,12 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Done: port steps 3 and 4 written: `docs/handoff/2026-12-17-bp-trackbuilder.md` (BP_TrackBuilder node by node:
   grid, placement rule, AddPiece, Rebuild with meshes, spline, spawns, item spots, lava floor size; OnTrack and
   ProgressAt; a test track with the expected numbers taken from the web code). Not built in Unreal yet.
-* Next: port step 6, hazards (needs Moaz's answer on the ApplyHazard struct).
+* Done: hazard effects renamed to gameplay's names (bumper = `knock`, geyser = `launch`, plus `obstacle` and
+  `position`), so `course.hazardsAt` can replace the old obstacles without changing racer.js. Message to Moaz with
+  the tested build.js, ai.js and main.js changes: `docs/handoff/2026-12-17-message-to-moaz.md`.
+* Next: port step 6 hazards, using Moaz's `GetHit` / `S_HazardHit` design (unreal-kit/blueprints/BP_Hazard.md).
+* Blocked: my branch is not merged into main yet; Moaz to apply (or let me apply) the build.js, ai.js and main.js
+  changes.
 * Done: 10 s clip of the lava world, `docs/report/clip/b_lava_world.mp4`.
 * Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
   `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).
