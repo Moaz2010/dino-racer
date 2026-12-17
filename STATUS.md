@@ -124,6 +124,10 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   `build.js` (a see-through strip and a ring with a pin): replace the visuals if you like, keep the flow.
 * For Youssef (A): `pteranodon` has no `DINO_TYPES` entry yet, so it shows a winged placeholder box; add
   `dino_pteranodon.glb` and the entry. Animations used: idle, run, hit, attack (shove and weapons), win.
+* Unreal kit (Thu 17): `unreal-kit/` has the conversion guide, Data Table CSVs generated from our code (cm, s,
+  deg), 5 editor Python scripts (folders, .glb import with an axis check, Data Tables, Enhanced Input for 4
+  keyboard slots + pads, grey-box test track), node-by-node Blueprint guides and 21 grey-box .glb exports.
+  Checked here (CSV types, script syntax, 300 random courses, glb headers); not yet run inside Unreal.
 * Next: play-test with real people and tune (camera height, shove force, corner speeds); real sounds; a
   Pteranodon glide visual; "OUT!" and sink animations once Youssef's clips exist.
 * Blocked: none.

@@ -1,0 +1,874 @@
+{
+  "S_Species": {
+    "table": "DT_Species",
+    "source": "src/gameplay/species.js SPECIES",
+    "rowName": "species id (raptor, triceratops, pteranodon, trex, stegosaurus)",
+    "fields": [
+      [
+        "DisplayName",
+        "String",
+        "Name on the lobby card"
+      ],
+      [
+        "SpeedMult",
+        "Float",
+        "Top speed multiplier"
+      ],
+      [
+        "Mass",
+        "Float",
+        "Relative mass: bumps and shove force use my mass / their mass"
+      ],
+      [
+        "ShoveReachMult",
+        "Float",
+        "Shove range multiplier (T-Rex 95/70)"
+      ],
+      [
+        "ShoveStunMult",
+        "Float",
+        "Shove stun multiplier (Stegosaurus 2)"
+      ],
+      [
+        "CanGlide",
+        "Boolean",
+        "Glides over tar and geysers (Pteranodon)"
+      ],
+      [
+        "Ability",
+        "String",
+        "One-line twist shown in the lobby"
+      ],
+      [
+        "ModelFile",
+        "String",
+        "Expected .glb from Youssef (dino_<id>.glb)"
+      ],
+      [
+        "LobbyOrder",
+        "Integer",
+        "Order when cycling left/right in the lobby"
+      ]
+    ]
+  },
+  "S_Handling": {
+    "table": "DT_Handling",
+    "source": "src/gameplay/racer.js tuning",
+    "rowName": "Default (single row)",
+    "fields": [
+      [
+        "TurnRateDeg",
+        "Float",
+        "deg/s at full steer (3.3 rad/s)"
+      ],
+      [
+        "FullSteerSpeed",
+        "Float",
+        "cm/s: steering scales with min(1, |forward speed| / this)"
+      ],
+      [
+        "Accel",
+        "Float",
+        "cm/s2 forward acceleration on throttle"
+      ],
+      [
+        "Brake",
+        "Float",
+        "cm/s2 braking"
+      ],
+      [
+        "MaxSpeed",
+        "Float",
+        "cm/s top speed (x species SpeedMult x AI skill)"
+      ],
+      [
+        "ReverseMax",
+        "Float",
+        "cm/s reverse top speed"
+      ],
+      [
+        "ReverseAccelMult",
+        "Float",
+        "reverse acceleration = Accel x this"
+      ],
+      [
+        "DragOn",
+        "Float",
+        "1/s drag while on throttle or brake (none when holding top speed)"
+      ],
+      [
+        "DragOff",
+        "Float",
+        "1/s drag with no input"
+      ],
+      [
+        "Grip",
+        "Float",
+        "1/s sideways velocity decay"
+      ],
+      [
+        "DriftGrip",
+        "Float",
+        "1/s sideways decay while drifting"
+      ],
+      [
+        "DriftTurnMult",
+        "Float",
+        "turn rate multiplier while drifting"
+      ],
+      [
+        "DriftMinSpeed",
+        "Float",
+        "cm/s needed to start a drift"
+      ],
+      [
+        "DriftTier1",
+        "Float",
+        "s of drift for the short boost"
+      ],
+      [
+        "DriftTier2",
+        "Float",
+        "s of drift for the long boost"
+      ],
+      [
+        "DriftBoost1",
+        "Float",
+        "s of boost for tier 1"
+      ],
+      [
+        "DriftBoost2",
+        "Float",
+        "s of boost for tier 2"
+      ],
+      [
+        "BoostFactor",
+        "Float",
+        "top speed multiplier while boosting"
+      ],
+      [
+        "BoostHoldFraction",
+        "Float",
+        "while boosting, forward speed is at least top x this"
+      ],
+      [
+        "PadBoostTime",
+        "Float",
+        "s of boost from a boost pad"
+      ],
+      [
+        "TarFactor",
+        "Float",
+        "top speed multiplier inside tar"
+      ],
+      [
+        "AirControl",
+        "Float",
+        "turn rate multiplier in the air"
+      ],
+      [
+        "Gravity",
+        "Float",
+        "cm/s2 for hops, geyser tosses and falls"
+      ],
+      [
+        "EdgeMargin",
+        "Float",
+        "cm past the on-track half width before you fall"
+      ],
+      [
+        "OnTrackHalfWidth",
+        "Float",
+        "cm from the centre line that still counts as on the path (44% of a cell)"
+      ],
+      [
+        "CollisionRadius",
+        "Float",
+        "cm, dino-to-dino circle"
+      ],
+      [
+        "Restitution",
+        "Float",
+        "bounce in dino-to-dino bumps"
+      ],
+      [
+        "HazardRadius",
+        "Float",
+        "cm, racer radius used by hazard hit tests (obstacles.js RACER_RADIUS)"
+      ],
+      [
+        "WeaponStun",
+        "Float",
+        "s of spin after a weapon hit"
+      ],
+      [
+        "WeaponInvuln",
+        "Float",
+        "s of blink (immune) after the spin"
+      ],
+      [
+        "WeaponVelocityKeep",
+        "Float",
+        "velocity is multiplied by this on a weapon hit"
+      ],
+      [
+        "WeaponHop",
+        "Float",
+        "cm/s upward hop on a weapon hit"
+      ],
+      [
+        "ShoveRange",
+        "Float",
+        "cm reach of the shove (x species ShoveReachMult)"
+      ],
+      [
+        "ShoveForce",
+        "Float",
+        "cm/s push, x (my mass / their mass)"
+      ],
+      [
+        "ShoveStun",
+        "Float",
+        "s stun on the shoved racer (x ShoveStunMult)"
+      ],
+      [
+        "ShoveCooldown",
+        "Float",
+        "s between shoves"
+      ],
+      [
+        "ShoveMaxHeightDiff",
+        "Float",
+        "cm, ignore racers further apart vertically"
+      ],
+      [
+        "SinkSpeed",
+        "Float",
+        "cm/s sinking into lava"
+      ],
+      [
+        "GeyserToss",
+        "Float",
+        "cm/s upward toss when a geyser knocks you out"
+      ],
+      [
+        "GeyserSpinDeg",
+        "Float",
+        "deg/s spin while tossed"
+      ],
+      [
+        "StuntAirtime",
+        "Float",
+        "s in the air for a landing boost"
+      ],
+      [
+        "StuntBoost",
+        "Float",
+        "s of boost after a stunt landing"
+      ],
+      [
+        "HighAboveGround",
+        "Float",
+        "cm: higher than this you fly over every hazard"
+      ],
+      [
+        "FinishedDamp",
+        "Float",
+        "1/s slow-down after crossing the finish"
+      ],
+      [
+        "SpinDeg",
+        "Float",
+        "deg/s visual spin after a weapon hit"
+      ]
+    ]
+  },
+  "S_Hazard": {
+    "table": "DT_Hazards",
+    "source": "src/gameplay/picks.js HAZARDS, src/world/obstacles.js hit(), src/gameplay/racer.js applyHazards()",
+    "rowName": "hazard id (tar, boostpad, log, bumper, geyser)",
+    "fields": [
+      [
+        "DisplayName",
+        "String",
+        "Card title"
+      ],
+      [
+        "CardText",
+        "String",
+        "Card line"
+      ],
+      [
+        "Effect",
+        "Name",
+        "Slow | Boost | Wall | Knock | Launch"
+      ],
+      [
+        "Shape",
+        "Name",
+        "Ellipse | Box | Circle (hit test in the hazard local frame, X = along the road)"
+      ],
+      [
+        "SizeAlong",
+        "Float",
+        "cm half size along the road (radius for Circle)"
+      ],
+      [
+        "SizeAcross",
+        "Float",
+        "cm half size across the road (radius for Circle)"
+      ],
+      [
+        "AddRacerRadius",
+        "Float",
+        "cm added to the sizes for the hit test (racer radius share)"
+      ],
+      [
+        "SpeedMult",
+        "Float",
+        "top speed multiplier (tar 0.45, boost 1.45)"
+      ],
+      [
+        "Duration",
+        "Float",
+        "s the effect lasts after touching (boost)"
+      ],
+      [
+        "Strength",
+        "Float",
+        "cm/s push (bumper knock) or upward toss (geyser)"
+      ],
+      [
+        "ForceMult",
+        "Float",
+        "log: bounce = ForceMult x speed into it; bumper: push x ForceMult / sqrt(mass)"
+      ],
+      [
+        "Stun",
+        "Float",
+        "s stun on hit"
+      ],
+      [
+        "Period",
+        "Float",
+        "s cycle for timed hazards (0 = always on)"
+      ],
+      [
+        "WarnStart",
+        "Float",
+        "cycle phase 0..1 when the warning glow starts"
+      ],
+      [
+        "ActiveStart",
+        "Float",
+        "cycle phase 0..1 when it becomes dangerous"
+      ],
+      [
+        "ActiveEnd",
+        "Float",
+        "cycle phase 0..1 when it stops"
+      ],
+      [
+        "GliderImmune",
+        "Boolean",
+        "Pteranodon ignores it"
+      ],
+      [
+        "GhostImmune",
+        "Boolean",
+        "a respawned ghost ignores it (false for solid logs)"
+      ],
+      [
+        "Danger",
+        "Integer",
+        "card danger 0..3 (AI card choice)"
+      ],
+      [
+        "AIAvoidRadius",
+        "Float",
+        "cm, AI steers around this (0 = AI drives at it)"
+      ],
+      [
+        "Notes",
+        "String",
+        "where the number comes from / spec value"
+      ]
+    ]
+  },
+  "S_Piece": {
+    "table": "DT_Pieces",
+    "source": "src/world/pieces.js PIECES + START_PIECE, src/gameplay/picks.js PIECE_TEXT",
+    "rowName": "piece id (start, straight, long, left, right, sLeft, sRight)",
+    "fields": [
+      [
+        "DisplayName",
+        "String",
+        "Card title"
+      ],
+      [
+        "Moves",
+        "String",
+        "one letter per cell: F straight, L turn left, R turn right"
+      ],
+      [
+        "CellCount",
+        "Integer",
+        "number of cells (length of Moves)"
+      ],
+      [
+        "ItemCell",
+        "Integer",
+        "which cell of the piece gets an item box row (-1 = none)"
+      ],
+      [
+        "ItemCount",
+        "Integer",
+        "boxes across that row (1, 2 or 3)"
+      ],
+      [
+        "Danger",
+        "Integer",
+        "card danger 0..3"
+      ],
+      [
+        "CardText",
+        "String",
+        "Card line"
+      ],
+      [
+        "InHand",
+        "Boolean",
+        "can be dealt in a hand (false for the start piece)"
+      ]
+    ]
+  },
+  "S_Weapon": {
+    "table": "DT_Weapons",
+    "source": "src/gameplay/items.js",
+    "rowName": "weapon id (EggBomb, TailSwipe, RoarWave, SpeedMeteor)",
+    "fields": [
+      [
+        "DisplayName",
+        "String",
+        "HUD chip text"
+      ],
+      [
+        "Kind",
+        "Name",
+        "Projectile | Area | Boost"
+      ],
+      [
+        "Range",
+        "Float",
+        "cm: blast radius (egg), reach (swipe, roar)"
+      ],
+      [
+        "CloseRange",
+        "Float",
+        "cm: roar inside this = full weapon hit (spin)"
+      ],
+      [
+        "PushSpeed",
+        "Float",
+        "cm/s push on the victim (roar: at distance 0, fades to 0 at Range)"
+      ],
+      [
+        "SpeedKeep",
+        "Float",
+        "roar outer ring: victim velocity x this"
+      ],
+      [
+        "Duration",
+        "Float",
+        "s: meteor boost / effect visual length"
+      ],
+      [
+        "ProjectileExtraSpeed",
+        "Float",
+        "cm/s added to the thrower forward speed"
+      ],
+      [
+        "ProjectileUpSpeed",
+        "Float",
+        "cm/s initial upward speed"
+      ],
+      [
+        "ProjectileGravity",
+        "Float",
+        "cm/s2 (UE default is 980: Gravity Scale = this / 980)"
+      ],
+      [
+        "ProjectileRadius",
+        "Float",
+        "cm"
+      ],
+      [
+        "AimRange",
+        "Float",
+        "cm: aim assist looks for a rival this far ahead"
+      ],
+      [
+        "AimCone",
+        "Float",
+        "dot product: rival must be within this cone (0.9 = about 26 degrees)"
+      ],
+      [
+        "AimMinSpeed",
+        "Float",
+        "cm/s clamp of the aimed throw"
+      ],
+      [
+        "AimMaxSpeed",
+        "Float",
+        "cm/s clamp of the aimed throw"
+      ],
+      [
+        "Lifetime",
+        "Float",
+        "s before the egg explodes by itself"
+      ],
+      [
+        "HitRadius",
+        "Float",
+        "cm: egg touches a racer inside this (horizontal)"
+      ],
+      [
+        "SpawnAhead",
+        "Float",
+        "cm in front of the thrower"
+      ],
+      [
+        "SpawnUp",
+        "Float",
+        "cm above the thrower"
+      ],
+      [
+        "OddsFirst",
+        "Integer",
+        "box roll weight for a racer in 1st place"
+      ],
+      [
+        "OddsSecond",
+        "Integer",
+        "weight in 2nd"
+      ],
+      [
+        "OddsThird",
+        "Integer",
+        "weight in 3rd"
+      ],
+      [
+        "OddsFourth",
+        "Integer",
+        "weight in 4th"
+      ],
+      [
+        "ChipColor",
+        "LinearColor",
+        "HUD chip colour"
+      ],
+      [
+        "AIRule",
+        "String",
+        "when the AI fires it (ai.js aiWantsItem)"
+      ]
+    ]
+  },
+  "S_Rules": {
+    "table": "DT_Rules",
+    "source": "src/gameplay/rounds.js, match.js, build.js, camera.js, ai.js, items.js, world/course.js",
+    "rowName": "Default (single row)",
+    "fields": [
+      [
+        "TargetScore",
+        "Integer",
+        "first to this wins the match"
+      ],
+      [
+        "WinPoints",
+        "Integer",
+        "round winner"
+      ],
+      [
+        "RunnerUpPoints",
+        "Integer",
+        "round runner-up"
+      ],
+      [
+        "RoundTimeLimit",
+        "Float",
+        "s safety limit per race"
+      ],
+      [
+        "MaxSeats",
+        "Integer",
+        "players (humans + AI)"
+      ],
+      [
+        "ItemsOnByDefault",
+        "Boolean",
+        "weapons and item boxes on"
+      ],
+      [
+        "BuildTime",
+        "Float",
+        "s to choose a card"
+      ],
+      [
+        "PlaceTime",
+        "Float",
+        "s to place a hazard"
+      ],
+      [
+        "HandPieces",
+        "Integer",
+        "track pieces per hand"
+      ],
+      [
+        "HandHazards",
+        "Integer",
+        "hazards per hand"
+      ],
+      [
+        "SafeCells",
+        "Integer",
+        "no hazards or item boxes on the first cells"
+      ],
+      [
+        "StartStraightCells",
+        "Integer",
+        "start piece length"
+      ],
+      [
+        "StartRandomPieces",
+        "Integer",
+        "random pieces added at match start"
+      ],
+      [
+        "CellSize",
+        "Float",
+        "cm per grid cell"
+      ],
+      [
+        "SamplesPerCell",
+        "Integer",
+        "centre-line samples per cell"
+      ],
+      [
+        "HazardLaneOffset",
+        "Float",
+        "cm: hazard lanes are -this, 0, +this from the centre line"
+      ],
+      [
+        "CountdownTime",
+        "Float",
+        "s of 3-2-1"
+      ],
+      [
+        "ScoresMinTime",
+        "Float",
+        "s the scoreboard stays before it can be skipped"
+      ],
+      [
+        "ScoresAutoTime",
+        "Float",
+        "s before the next round starts by itself"
+      ],
+      [
+        "OffscreenGrace",
+        "Float",
+        "s fully off screen before you are out"
+      ],
+      [
+        "OffscreenCheckAfter",
+        "Float",
+        "s after GO before the off-screen rule starts"
+      ],
+      [
+        "OnScreenRadius",
+        "Float",
+        "cm: a racer is on screen while a sphere this big touches the view"
+      ],
+      [
+        "SinkTime",
+        "Float",
+        "s sinking before respawn or out"
+      ],
+      [
+        "RespawnBack",
+        "Float",
+        "cm back along the centre line"
+      ],
+      [
+        "RespawnStun",
+        "Float",
+        "s"
+      ],
+      [
+        "GhostTime",
+        "Float",
+        "s of ghost after the respawn stun"
+      ],
+      [
+        "RespawnLanes",
+        "Array of Float",
+        "cm sideways offsets tried in order for a safe respawn"
+      ],
+      [
+        "SpawnLanes",
+        "Array of Float",
+        "cm sideways offsets of the 4 start slots"
+      ],
+      [
+        "SpawnCellFraction",
+        "Float",
+        "start slots sit this far into cell 0 (0.5 = middle)"
+      ],
+      [
+        "CamHeight",
+        "Float",
+        "cm above the leader"
+      ],
+      [
+        "CamBack",
+        "Float",
+        "cm behind the leader along the road"
+      ],
+      [
+        "CamLead",
+        "Float",
+        "s: aim at leader position + velocity x this"
+      ],
+      [
+        "CamFollow",
+        "Float",
+        "1/s smoothing of the aim point"
+      ],
+      [
+        "CamTurnLag",
+        "Float",
+        "1/s smoothing of the camera yaw"
+      ],
+      [
+        "CamHeadingAhead",
+        "Integer",
+        "samples ahead of the leader used for the road direction"
+      ],
+      [
+        "CamFOVVertical",
+        "Float",
+        "deg, the web value (Three.js FOV is vertical)"
+      ],
+      [
+        "CamFOVHorizontal",
+        "Float",
+        "deg, the same view for a 16:9 UE camera (UE FOV is horizontal)"
+      ],
+      [
+        "BuildCamOffset",
+        "Vector",
+        "cm from the build focus point"
+      ],
+      [
+        "BuildCamLerp",
+        "Float",
+        "1/s smoothing of the build camera"
+      ],
+      [
+        "SeatColors",
+        "Array of LinearColor",
+        "red, blue, yellow, green"
+      ],
+      [
+        "AISkill",
+        "Array of Float",
+        "AI top speed scale per seat"
+      ],
+      [
+        "AILanes",
+        "Array of Float",
+        "cm, each AI racing-line offset"
+      ],
+      [
+        "AIWobble",
+        "Float",
+        "cm wobble around the lane"
+      ],
+      [
+        "AICornerFast",
+        "Float",
+        "cm/s corner speed for gentle bends"
+      ],
+      [
+        "AICornerSlow",
+        "Float",
+        "cm/s corner speed for sharp corners"
+      ],
+      [
+        "AIEdgeKeep",
+        "Float",
+        "cm the AI target stays inside the edge"
+      ],
+      [
+        "AICatchUpMax",
+        "Float",
+        "max extra top speed when far behind (0.15 = +15%)"
+      ],
+      [
+        "AICatchUpFullGap",
+        "Float",
+        "cm behind the leader for the full catch-up"
+      ],
+      [
+        "AIShoveDelay",
+        "Float",
+        "s after GO before AI may shove"
+      ],
+      [
+        "AIStuckTime",
+        "Float",
+        "s slow before backing out"
+      ],
+      [
+        "AIReverseTime",
+        "Float",
+        "s backing out"
+      ],
+      [
+        "AIItemHoardTime",
+        "Float",
+        "s: AI fires any weapon held this long"
+      ],
+      [
+        "ItemBoxRespawn",
+        "Float",
+        "s before a used box comes back"
+      ],
+      [
+        "ItemBoxPickupRadius",
+        "Float",
+        "cm"
+      ],
+      [
+        "ItemBoxHeight",
+        "Float",
+        "cm above the path"
+      ],
+      [
+        "ItemBoxSpacing2",
+        "Float",
+        "cm: 2 boxes at -this and +this"
+      ],
+      [
+        "ItemBoxSpacing3",
+        "Float",
+        "cm: 3 boxes at -this, 0, +this"
+      ],
+      [
+        "LavaDepth",
+        "Float",
+        "cm: lava surface below the path top"
+      ]
+    ]
+  }
+}
