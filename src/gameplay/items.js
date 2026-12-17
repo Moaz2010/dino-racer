@@ -29,7 +29,8 @@ const SWIPE_RANGE = 4.2;
 const ROAR_RANGE = 14;
 const METEOR_TIME = 2.2;
 
-export function createItems(scene, data, sound) {
+export function createItems(scene, data, sound, feel = {}) {
+  const fx = feel.fx;
   // Physics world just for projectiles; racers use the arcade code in racer.js.
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -22, 0) });
   const groundMat = new CANNON.Material('ground');
@@ -47,6 +48,30 @@ export function createItems(scene, data, sound) {
   boxPlaceholder.castShadow = true;
   const boxTemplate = new THREE.Group();
   boxTemplate.add(boxPlaceholder);
+  // A warm halo behind every box (bright enough to bloom) and a glowing spot on the road under it.
+  const haloTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,240,170,1)');
+    grd.addColorStop(0.35, 'rgba(255,200,60,0.55)');
+    grd.addColorStop(1, 'rgba(255,160,0,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: new THREE.Color(1.6, 1.3, 0.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  halo.scale.setScalar(4.2);
+  halo.name = 'halo';
+  boxTemplate.add(halo);
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffc040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
+  spot.rotation.x = -Math.PI / 2;
+  spot.position.y = -1.1; // the box floats 1.2 m above the road
+  spot.name = 'spot';
+  boxTemplate.add(spot);
   // Boxes are rebuilt from data.itemSpots whenever the course changes (setSpots), one row per road piece.
   const boxes = [];
   let boxModel = null;
@@ -112,6 +137,10 @@ export function createItems(scene, data, sound) {
       e.mesh.material.opacity = 0.85 * (1 - t);
     });
     sound?.play('explosion');
+    fx?.sparks(position, 0xffa030, 30, 14);
+    fx?.dust(position, 0x3a2a24, 10, 3);
+    fx?.shockwave(position, 0xff8a2a, EGG_BLAST * 2.2, 0.45);
+    feel.shake?.(0.55);
     for (const r of racers) {
       if (r.out) continue;
       const d = r.position.distanceTo(position);
@@ -128,7 +157,8 @@ export function createItems(scene, data, sound) {
     if (!item || racer.stun > 0 || racer.respawnTimer > 0 || racer.out) return false;
     racer.item = null;
     racer.itemHeld = 0;
-    racer.dino.setAnimation('attack');
+    if (racer.dino.playAttack) racer.dino.playAttack(item);
+    else racer.dino.setAnimation('attack');
     const fwd = racer.forward(new THREE.Vector3());
 
     if (item === 'eggBomb') {
@@ -168,7 +198,11 @@ export function createItems(scene, data, sound) {
         const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
         if (to.length() < SWIPE_RANGE && Math.abs(r.position.y - racer.position.y) < 2) {
           const away = to.normalize().multiplyScalar(10);
-          if (hitRacer(r, away)) sound?.play('hit');
+          if (hitRacer(r, away)) {
+            sound?.play('hit');
+            fx?.sparks(r.position, 0x7ddc6a, 18, 10);
+            feel.shake?.(0.35);
+          }
         }
       }
       // Visual: a half ring sweeping around the racer.
@@ -214,6 +248,9 @@ export function createItems(scene, data, sound) {
         e.mesh.scale.setScalar(1 + t * ROAR_RANGE);
         e.mesh.material.opacity = 0.8 * (1 - t);
       });
+      fx?.shockwave(racer.position, 0x6ac7ff, ROAR_RANGE, 0.5);
+      fx?.shockwave(racer.position, 0xffffff, ROAR_RANGE * 0.6, 0.35);
+      feel.shake?.(0.3);
       sound?.play('roar');
     }
 
@@ -226,6 +263,8 @@ export function createItems(scene, data, sound) {
         scene.add(m);
         meteors.set(racer, m);
       }
+      fx?.sparks(racer.position, 0xff6a1a, 24, 9);
+      feel.kick?.(5);
       sound?.play('boost');
     }
     return true;
@@ -272,7 +311,11 @@ export function createItems(scene, data, sound) {
       for (const [att, vic] of [[a, b], [b, a]]) {
         if (att.boostKind === 'meteor' && att.boost > 0) {
           const away = new THREE.Vector3().subVectors(vic.position, att.position).setY(0).normalize().multiplyScalar(10);
-          if (hitRacer(vic, away)) sound?.play('hit');
+          if (hitRacer(vic, away)) {
+            sound?.play('hit');
+            fx?.sparks(vic.position, 0xff6a1a, 22, 12);
+            feel.shake?.(0.45);
+          }
         }
       }
     },
@@ -295,9 +338,10 @@ export function createItems(scene, data, sound) {
     update(dt, time, racers, placeOf) {
       // Boxes bob and spin, and give an item to whoever touches them.
       for (const [i, box] of boxes.entries()) {
-        box.holder.rotation.y += dt * 1.5;
-        box.holder.rotation.x = Math.sin(time * 1.3 + i) * 0.3;
-        box.holder.position.y = box.base.y + Math.sin(time * 2 + i) * 0.2;
+        box.holder.rotation.y += dt * 2.4;
+        box.holder.position.y = box.base.y + Math.sin(time * 2.5 + i) * 0.3;
+        const halo = box.holder.getObjectByName('halo');
+        if (halo) halo.scale.setScalar(4 + Math.sin(time * 5 + i) * 0.5);
         if (box.cooldown > 0) {
           box.cooldown -= dt;
           box.holder.visible = box.cooldown <= 0;
@@ -308,6 +352,7 @@ export function createItems(scene, data, sound) {
           if (r.position.distanceTo(box.holder.position) < 2.4) {
             box.cooldown = RESPAWN;
             box.holder.visible = false;
+            fx?.sparks(box.holder.position.clone().setY(0), 0xffd23f, 16, 7);
             if (!r.item) {
               r.item = rollItem(placeOf(r));
               r.itemHeld = 0;
@@ -360,6 +405,7 @@ export function createItems(scene, data, sound) {
         m.position.copy(r.position).setY(r.position.y + 3.2);
         m.rotation.x += dt * 6;
         m.rotation.y += dt * 4;
+        if (fx && Math.random() < 0.8) fx.trail(m.position, 0xff6a1a, 1.6, 1);
       }
     },
   };

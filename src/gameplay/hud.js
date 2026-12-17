@@ -1,19 +1,22 @@
 // OWNER: C (gameplay). HUD and screens for the round-based party race. Plain DOM, styled in hud.css.
-//   lobby     join slots (colour, device, dino), weapons on/off, start
-//   build     the active builder's 3 cards and timer bar (bottom panel), or the hazard cursor hint
-//   race      round, scoreboard to 10, one small panel per human player (weapon, shove), big centre messages
-//   tags      a name tag in the player's colour above every dino, "OUT!" pops where someone is knocked out
-//   scores    animated score bars between rounds
+//   lobby     the four dinos stand on the start line (3D, match.js); join slots under them, start, weapons
+//   build     the active builder's 3 cards (with a little map of each piece) and the timer bar
+//   race      round chip, score race to 10, one panel per human player (weapon, shove), countdown, messages
+//   tags      a name tag in the player's colour above every dino (pulses red near the screen edge)
+//   pops      "OUT!" and "SIZZLE!" words where things happen, a knockout banner
+//   scores    animated score pips between rounds
 //   final     the match winner
 //   pause     Esc
 import './hud.css';
 import * as THREE from 'three';
 import { ITEM_LABELS, ITEM_COLORS } from './items.js';
 import { TARGET_SCORE } from './rounds.js';
+import { getPiece } from '../world/pieces.js';
 
 // Shown on the lobby screen (graded features). B: edit this list as your features land.
 export const GRAPHICS_FEATURES = [
-  'Custom GLSL shaders: flowing lava, scrolling boost pads',
+  'Custom GLSL shaders: lava crust with glowing cracks, boost pads, build ghost, particles',
+  'Post-processing: bloom, vignette, danger glow',
   'Real-time shadows and lighting',
   'Course built at run time from road pieces (procedural mesh)',
   'Animated .glb dinosaurs (skeletal animation)',
@@ -22,53 +25,102 @@ export const GRAPHICS_FEATURES = [
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+// ---- Little pictures for the build cards
+const DX = [0, -1, 0, 1];
+const DZ = [-1, 0, 1, 0];
+
+/** SVG map of a road piece from its moves (F, L, R), drawn from the bottom upwards like the course grows. */
+function pieceSvg(id, color) {
+  const piece = getPiece(id);
+  if (!piece) return '';
+  let x = 0;
+  let z = 0;
+  let dir = 0;
+  const pts = [];
+  let d = `M 0 0.5`;
+  let minX = -0.5, maxX = 0.5, minZ = -0.5, maxZ = 0.5;
+  for (const m of piece.moves) {
+    const entry = dir;
+    const nd = m === 'L' ? (dir + 1) % 4 : m === 'R' ? (dir + 3) % 4 : dir;
+    const ex = x + DX[nd] * 0.5;
+    const ez = z + DZ[nd] * 0.5;
+    if (entry === nd) d += ` L ${ex} ${ez}`;
+    else d += ` Q ${x} ${z} ${ex} ${ez}`;
+    pts.push([x, z]);
+    minX = Math.min(minX, x - 0.5);
+    maxX = Math.max(maxX, x + 0.5);
+    minZ = Math.min(minZ, z - 0.5);
+    maxZ = Math.max(maxZ, z + 0.5);
+    dir = nd;
+    x += DX[nd];
+    z += DZ[nd];
+  }
+  const pad = 0.2;
+  const vb = `${minX - pad} ${minZ - pad} ${maxX - minX + pad * 2} ${maxZ - minZ + pad * 2}`;
+  const cells = pts.map(([cx, cz]) => `<rect x="${cx - 0.47}" y="${cz - 0.47}" width="0.94" height="0.94" rx="0.12" class="pc"/>`).join('');
+  return `<svg class="g-pic" viewBox="${vb}" aria-hidden="true">${cells}
+    <path d="${d}" class="pr"/><path d="${d}" class="pl" style="stroke:${color}"/></svg>`;
+}
+
+const HAZARD_SVG = {
+  tar: `<ellipse cx="12" cy="13" rx="9" ry="7" fill="#2a1a33"/><ellipse cx="9" cy="11" rx="3" ry="2" fill="#6a4a80"/><circle cx="15" cy="15" r="1.6" fill="#6a4a80"/>`,
+  boostpad: `<path d="M6 16 L12 10 L18 16 M6 11 L12 5 L18 11" fill="none" stroke="#5cf2ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  log: `<rect x="3" y="9" width="18" height="7" rx="3.5" fill="#eee3c8"/><circle cx="6.5" cy="12.5" r="2" fill="#c9b99a"/>`,
+  bumper: `<rect x="6" y="4" width="12" height="9" rx="2" fill="#8a7a68"/><path d="M7 13 v4 M12 13 v5 M17 13 v4" stroke="#eee3c8" stroke-width="2.4" stroke-linecap="round"/>`,
+  geyser: `<path d="M12 3 C8 9 16 10 12 17" fill="none" stroke="#ffd0a0" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="12" cy="19" rx="7" ry="2.6" fill="#ff7a1a"/>`,
+};
+const hazardSvg = (id) => `<svg class="g-pic hz" viewBox="0 0 24 24" aria-hidden="true">${HAZARD_SVG[id] || HAZARD_SVG.tar}</svg>`;
+
 export function createHud(handlers) {
   const root = document.createElement('div');
   root.className = 'g-layer';
   root.innerHTML = `
     <div class="g-tags" data-k="tags"></div>
     <div class="g-race" hidden>
-      <div class="g-panel g-round"><div class="g-label">ROUND</div><div class="big" data-k="round">1</div>
-        <div class="g-small" data-k="roundInfo"></div></div>
-      <div class="g-panel g-board" data-k="board"></div>
+      <div class="g-roundchip"><span class="g-label">Round</span><b data-k="round">1</b><span class="g-roundinfo" data-k="roundInfo"></span></div>
+      <div class="g-board" data-k="board"></div>
       <div class="g-players" data-k="players"></div>
     </div>
     <div class="g-center" data-k="center"></div>
+    <div class="g-count" data-k="count"></div>
+    <div class="g-banners" data-k="banners"></div>
 
-    <div class="g-screen" data-screen="lobby">
-      <div class="g-card g-wide">
-        <h1 class="g-title">DINO RACER</h1>
-        <p class="g-sub">Build the course together, then race it. Fall off the screen and you are out.
-          Round winner +3, runner-up +1, first to ${TARGET_SCORE} wins.</p>
+    <div class="g-screen g-lobby" data-screen="lobby">
+      <header class="g-lobbyhead">
+        <h1 class="g-logo"><span>Dino</span><span>Racer</span></h1>
+        <p class="g-tagline">Build the course together, then race it over the lava.
+          Drop off the bottom of the screen and you are out.</p>
+        <ul class="g-rules"><li><b>+3</b> round winner</li><li><b>+1</b> runner-up</li><li>first to <b>${TARGET_SCORE}</b></li></ul>
+      </header>
+      <div class="g-lobbyfoot">
         <div class="g-slots" data-k="slots"></div>
-        <p class="g-small">Join: press your <b>shove</b> key (Q, Right Shift, U, Numpad 7) or a gamepad's A.
-          Left and right pick your dino. Empty seats are AI dinos.</p>
-        <div class="g-btns">
-          <button class="g-btn primary" data-a="start">Start (Enter)</button>
-          <button class="g-btn" data-a="items" data-k="itemsBtn">Weapons: ON (T)</button>
-          <button class="g-btn" data-a="controls">Controls</button>
+        <div class="g-lobbybar">
+          <button class="g-btn primary" data-a="start">Start race <kbd>Enter</kbd></button>
+          <button class="g-btn" data-a="items" data-k="itemsBtn">Weapons on <kbd>T</kbd></button>
+          <button class="g-btn ghost" data-a="controls">Controls</button>
+          <p class="g-joinhint">Press your <b>shove</b> key to join: <kbd>Q</kbd> <kbd>R Shift</kbd> <kbd>U</kbd> <kbd>Num 7</kbd> or a pad's A.
+            Left and right pick a dino. Empty seats race as AI.</p>
         </div>
-        <div class="g-small" data-k="controls" hidden>
+        <div class="g-controls" data-k="controls" hidden>
           <table class="g-keys">
             <tr><td>Keyboard 1</td><td>WASD drive, Q shove, E weapon, Left Shift drift</td></tr>
             <tr><td>Keyboard 2</td><td>Arrows drive, Right Shift shove, Right Ctrl weapon</td></tr>
             <tr><td>Keyboard 3</td><td>IJKL drive, U shove, O weapon</td></tr>
             <tr><td>Keyboard 4</td><td>Numpad 8456 drive, Numpad 7 shove, Numpad 9 weapon</td></tr>
             <tr><td>Gamepad</td><td>Stick or D-pad steer, A/RT go, B/LT brake, X/RB shove, Y/LB weapon</td></tr>
-            <tr><td>Esc</td><td>Pause</td></tr><tr><td>M</td><td>Mute</td></tr>
+            <tr><td>Esc / M</td><td>Pause / mute</td></tr>
           </table>
           <p>Weapons: <b>Egg Bomb</b> (thrown forward), <b>Tail Swipe</b> (hits racers beside you),
           <b>Roar Wave</b> (pushes everyone away), <b>Speed Meteor</b> (boost, ram rivals).
           Build: left/right choose a card, shove plays it; a hazard card gives you a cursor (left/right along the
           course, up/down across it).</p>
+          <p class="g-feat">Graphics: ${GRAPHICS_FEATURES.map(esc).join(' &middot; ')}</p>
         </div>
-        <div class="g-small"><p class="g-label" style="margin:16px 0 0">GRAPHICS FEATURES</p>
-          <ul>${GRAPHICS_FEATURES.map((f) => `<li>${f}</li>`).join('')}</ul></div>
       </div>
     </div>
 
     <div class="g-build" data-k="build" hidden>
-      <div class="g-build-head"><span data-k="builder"></span><span data-k="buildHint"></span></div>
+      <div class="g-build-head"><span class="g-builder" data-k="builder"></span><span class="g-buildhint" data-k="buildHint"></span></div>
       <div class="g-timer"><div data-k="buildTimer"></div></div>
       <div class="g-cards" data-k="cards"></div>
     </div>
@@ -77,26 +129,28 @@ export function createHud(handlers) {
       <div class="g-card">
         <h2>Paused</h2>
         <div class="g-btns">
-          <button class="g-btn primary" data-a="resume">Resume (Esc)</button>
+          <button class="g-btn primary" data-a="resume">Resume <kbd>Esc</kbd></button>
           <button class="g-btn" data-a="lobby">Back to lobby</button>
         </div>
       </div>
     </div>
 
     <div class="g-screen g-soft" data-screen="scores" hidden>
-      <div class="g-card g-wide">
+      <div class="g-card g-wide g-scorecard">
+        <p class="g-label" data-k="scoresKicker">Round 1</p>
         <h2 data-k="scoresTitle">Round 1</h2>
         <div class="g-bars" data-k="bars"></div>
-        <p class="g-small" data-k="scoresHint"></p>
+        <p class="g-hint" data-k="scoresHint"></p>
       </div>
     </div>
 
-    <div class="g-screen" data-screen="final" hidden>
-      <div class="g-card g-wide">
-        <h1 class="g-title" data-k="finalTitle">WINNER</h1>
+    <div class="g-screen g-soft g-final" data-screen="final" hidden>
+      <div class="g-card g-wide g-scorecard">
+        <p class="g-label">Match winner</p>
+        <h1 class="g-wintitle" data-k="finalTitle">WINNER</h1>
         <div class="g-bars" data-k="finalBars"></div>
         <div class="g-btns">
-          <button class="g-btn primary" data-a="again">Play again (Enter)</button>
+          <button class="g-btn primary" data-a="again">Play again <kbd>Enter</kbd></button>
           <button class="g-btn" data-a="lobby">Lobby</button>
         </div>
       </div>
@@ -107,7 +161,9 @@ export function createHud(handlers) {
   const screens = Object.fromEntries([...root.querySelectorAll('[data-screen]')].map((e) => [e.dataset.screen, e]));
   const race = root.querySelector('.g-race');
   const center = $('center');
+  const count = $('count');
   let centerTimer = 0;
+  let countTimer = 0;
   let panelTimer = 0;
 
   root.addEventListener('click', (e) => {
@@ -117,7 +173,7 @@ export function createHud(handlers) {
     else handlers[a]?.();
   });
 
-  // ---- Name tags and OUT pops (DOM over the canvas, placed by projecting world positions)
+  // ---- Name tags and pops (DOM over the canvas, placed by projecting world positions)
   const tags = new Map();
   const pops = [];
   const v = new THREE.Vector3();
@@ -128,102 +184,136 @@ export function createHud(handlers) {
     return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, front: v.z < 1 };
   }
 
+  const pips = (score, add, color) => {
+    let out = '';
+    for (let i = 0; i < TARGET_SCORE; i++) {
+      const cls = i < score - add ? 'on' : i < score ? 'on new' : '';
+      out += `<i class="${cls}" style="--c:${color};--d:${(i - (score - add)) * 90}ms"></i>`;
+    }
+    return `<span class="g-pips">${out}</span>`;
+  };
+
   const scoreRows = (racers, highlight = null) =>
     racers
-      .map((r) => {
-        const pct = Math.min(100, (r.score / TARGET_SCORE) * 100);
-        const before = Math.min(100, ((r.score - (r.round?.points || 0)) / TARGET_SCORE) * 100);
-        const add = r.round?.points ? `<span class="g-add">+${r.round.points}</span>` : '';
-        return `<div class="g-barrow${r === highlight ? ' win' : ''}">
-          <span class="g-dot" style="background:${r.color}"></span>
-          <span class="g-barname">${esc(r.name)}${r.isHuman ? '' : ' <small>AI</small>'}</span>
-          <span class="g-bar g-scorebar"><span data-w="${pct}%" style="width:${before}%;background:${r.color}"></span></span>
-          <span class="g-barnum">${r.score}${add}</span>
+      .map((r, i) => {
+        const add = r.round?.points || 0;
+        const plus = add ? `<span class="g-add">+${add}</span>` : '';
+        return `<div class="g-barrow${r === highlight ? ' win' : ''}" style="--c:${r.color};--i:${i}">
+          <span class="g-rank">${i + 1}</span>
+          <span class="g-barname"><span class="g-dot"></span>${esc(r.name)}${r.isHuman ? '' : ' <small>AI</small>'}</span>
+          ${pips(r.score, add, r.color)}
+          <span class="g-barnum">${r.score}${plus}</span>
           <span class="g-barres">${esc(r.round?.result || '')}</span></div>`;
       })
       .join('');
 
-  // Animated score bars: render at the old score, then grow to the new one.
-  const grow = (el) => requestAnimationFrame(() => requestAnimationFrame(() => {
-    for (const b of el.querySelectorAll('[data-w]')) b.style.width = b.dataset.w;
-  }));
+  function itemIcon(item) {
+    return item ? `<span class="g-itemchip" style="--c:${ITEM_COLORS[item]}">${ITEM_LABELS[item]}</span>` : '<span class="g-itemchip empty">no weapon</span>';
+  }
 
   return {
     showScreen(name) {
       for (const [k, el] of Object.entries(screens)) el.hidden = k !== name;
       race.hidden = name === 'lobby' || name === 'final';
-      $('tags').hidden = name === 'lobby';
+      $('tags').hidden = name === 'lobby' || name === 'final';
+      root.classList.toggle('g-inlobby', name === 'lobby');
     },
     showBuildPanel(on) {
       $('build').hidden = !on;
       root.classList.toggle('g-building', on); // the build cards replace the player panels
     },
-    message(text, seconds = 1.2) {
+    message(text, seconds = 1.2, color = null) {
       center.textContent = text;
+      center.style.color = color || '';
       center.classList.remove('pop');
       void center.offsetWidth; // restart the pop animation
       center.classList.add('pop');
       centerTimer = seconds;
+    },
+    /** 3, 2, 1, GO! in the middle of the screen, huge, with a punch. */
+    countdown(text, color, go = false) {
+      count.textContent = text;
+      count.style.setProperty('--c', color);
+      count.className = `g-count ${go ? 'go' : ''}`;
+      void count.offsetWidth;
+      count.classList.add('pop');
+      countTimer = go ? 0.9 : 1;
+    },
+    /** Banner sliding in from the left: "P1 RAPTOR IS OUT". */
+    knockout(r) {
+      const el = document.createElement('div');
+      el.className = 'g-banner';
+      el.style.setProperty('--c', r.color);
+      el.innerHTML = `<b>${esc(r.isHuman ? r.tagName : r.name)}</b> is out`;
+      $('banners').appendChild(el);
+      setTimeout(() => el.remove(), 2200);
     },
     /** slots: [{ color, device label or null, species name, twist, human }] */
     renderLobby(slots, itemsOn) {
       $('slots').innerHTML = slots
         .map(
           (s, i) => `<div class="g-slot ${s.human ? 'joined' : ''}" style="--c:${s.color}">
-            <div class="g-slotn">P${i + 1}</div>
-            <div class="g-slotdino">&lsaquo; ${esc(s.species)} &rsaquo;</div>
-            <div class="g-small">${esc(s.twist)}</div>
-            <div class="g-slotdev">${s.human ? esc(s.device) : 'AI (press a shove key to join)'}</div></div>`,
+            <div class="g-slottop"><span class="g-slotn">P${i + 1}</span><span class="g-slotdev">${s.human ? esc(s.device.split(' (')[0]) : 'AI'}</span></div>
+            <div class="g-slotdino"><span class="arr">&lsaquo;</span>${esc(s.species)}<span class="arr">&rsaquo;</span></div>
+            <div class="g-slottwist">${esc(s.twist)}</div>
+            ${s.human ? '' : '<div class="g-slotjoin">press shove to join</div>'}</div>`,
         )
         .join('');
-      $('itemsBtn').textContent = `Weapons: ${itemsOn ? 'ON' : 'OFF (clean race)'} (T)`;
+      $('itemsBtn').innerHTML = `Weapons ${itemsOn ? 'on' : 'off'} <kbd>T</kbd>`;
+      $('itemsBtn').classList.toggle('off', !itemsOn);
     },
     /** b = build state from build.js */
     renderBuild(b, color, human) {
       const name = b.builder ? b.builder.name : '';
-      $('builder').innerHTML = `<b style="color:${color}">${esc(name)}</b> builds`;
-      $('buildHint').textContent = b.mode === 'place'
-        ? human ? 'Place the hazard: left/right along the course, up/down across it, shove to drop it' : 'placing a hazard...'
-        : human ? 'Left/right choose a card, shove to play it' : 'choosing...';
+      $('builder').innerHTML = `<span class="g-chip" style="--c:${color}">${esc(name)}</span> ${b.mode === 'place' ? 'places a hazard' : 'builds'}`;
+      $('buildHint').innerHTML = b.mode === 'place'
+        ? human ? '<kbd>&larr;</kbd><kbd>&rarr;</kbd> along the course &nbsp; <kbd>&uarr;</kbd><kbd>&darr;</kbd> across &nbsp; <b>shove</b> drops it' : 'placing a hazard...'
+        : human ? '<kbd>&larr;</kbd><kbd>&rarr;</kbd> choose &nbsp; <b>shove</b> plays the card' : 'choosing a card...';
       const total = b.mode === 'place' ? 10 : 12;
-      $('buildTimer').style.width = `${Math.max(0, (b.timer / total) * 100)}%`;
+      const left = Math.max(0, b.timer / total);
+      $('buildTimer').style.transform = `scaleX(${left})`;
       $('buildTimer').style.background = color;
+      $('buildTimer').classList.toggle('urgent', b.timer < 3.5);
+      const key = `${b.mode}|${b.turn}|${b.highlight}|${color}`;
+      if ($('cards').dataset.key === key) return;
+      $('cards').dataset.key = key;
       $('cards').innerHTML = b.mode === 'place'
         ? ''
         : b.hand
           .map(
-            (c, i) => `<div class="g-cardp ${c.kind} ${i === b.highlight ? 'hi' : ''} ${c.theme || ''}" style="--c:${color}">
-              <div class="g-cardkind">${c.kind === 'piece' ? 'ROAD PIECE' : 'HAZARD'}</div>
-              <div class="g-cardname">${esc(c.name)}</div><div class="g-small">${esc(c.text)}</div>
-              <div class="g-danger">${'&#9650;'.repeat(c.danger)}</div></div>`,
+            (c, i) => `<div class="g-cardp ${c.kind} ${i === b.highlight ? 'hi' : ''}" style="--c:${color}">
+              ${c.kind === 'piece' ? pieceSvg(c.id, i === b.highlight ? color : '#f6ead2') : hazardSvg(c.id)}
+              <div class="g-cardtext"><div class="g-cardkind">${c.kind === 'piece' ? 'Road piece' : 'Hazard'}</div>
+              <div class="g-cardname">${esc(c.name)}</div><div class="g-cardsub">${esc(c.text)}</div>
+              <div class="g-danger" title="danger">${'<i></i>'.repeat(c.danger)}</div></div></div>`,
           )
           .join('');
     },
     renderScores(title, racers, hint, winner) {
-      $('scoresTitle').textContent = title;
+      $('scoresKicker').textContent = title.split(':')[0];
+      $('scoresTitle').innerHTML = `<span style="color:${winner.color}">${esc(winner.name)}</span> takes the round`;
       $('bars').innerHTML = scoreRows(racers, winner);
       $('scoresHint').textContent = hint;
-      grow($('bars'));
     },
     renderFinal(winner, racers) {
-      $('finalTitle').innerHTML = `<span style="color:${winner.color}">${esc(winner.name)}</span> WINS!`;
+      $('finalTitle').innerHTML = `<span style="color:${winner.color}">${esc(winner.name)}</span> wins!`;
       $('finalBars').innerHTML = scoreRows(racers, winner);
-      grow($('finalBars'));
     },
     /** Update only the hint line under the scoreboard. */
     scoresHint(text) {
       $('scoresHint').textContent = text;
     },
-    pop(text, pos, camera, color = '#fff') {
+    pop(text, pos, camera, color = '#fff', big = false) {
       const el = document.createElement('div');
-      el.className = 'g-outpop';
+      el.className = `g-outpop${big ? ' big' : ''}`;
       el.textContent = text;
       el.style.color = color;
       $('tags').appendChild(el);
       pops.push({ el, pos: pos.clone(), age: 0 });
     },
-    /** Every frame: name tags over the dinos, OUT pops, race panels. */
+    /** Every frame: name tags over the dinos, pops, race panels. */
     update(dt, { camera, racers, round, info, humans }) {
+      const placed = []; // tags already placed this frame: stack a tag above any it would cover
       for (const r of racers) {
         let t = tags.get(r);
         if (!t) {
@@ -233,50 +323,59 @@ export function createHud(handlers) {
           tags.set(r, t);
         }
         const show = !r.out && r.sink <= 0 && r.dino.root.parent;
-        const p = project(r.position, camera, 3.4);
+        const p = project(r.position, camera, 4.2);
         t.hidden = !show || !p.front;
-        t.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
-        t.style.background = r.color;
-        t.textContent = r.isHuman ? r.tagName : r.name;
+        if (show) {
+          for (const q of placed) if (Math.abs(q.x - p.x) < 90 && Math.abs(q.y - p.y) < 26) p.y = q.y - 28;
+          placed.push(p);
+        }
+        const danger = Math.min(1, r.danger || 0);
+        t.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%) scale(${1 + danger * 0.25})`;
+        t.style.setProperty('--c', r.color);
+        t.classList.toggle('danger', danger > 0.05);
+        const label = r.isHuman ? r.tagName : r.name;
+        if (t.dataset.label !== label) {
+          t.dataset.label = label;
+          t.textContent = label;
+        }
       }
       for (let i = pops.length - 1; i >= 0; i--) {
         const pp = pops[i];
         pp.age += dt;
-        const p = project(pp.pos, camera, 2 + pp.age * 3);
-        pp.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${1 + pp.age * 0.6})`;
-        pp.el.style.opacity = String(Math.max(0, 1 - pp.age / 1.4));
+        const p = project(pp.pos, camera, 2 + pp.age * 4);
+        const s = pp.age < 0.12 ? 0.4 + (pp.age / 0.12) * 0.9 : 1.3 - Math.min(0.3, (pp.age - 0.12) * 0.6);
+        pp.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s}) rotate(${-6 + pp.age * 6}deg)`;
+        pp.el.style.opacity = String(Math.max(0, 1 - Math.max(0, pp.age - 0.9) / 0.5));
         if (pp.age > 1.4) {
           pp.el.remove();
           pops.splice(i, 1);
         }
       }
+      if (countTimer > 0 && (countTimer -= dt) <= 0) count.textContent = '';
+      if (centerTimer > 0 && (centerTimer -= dt) <= 0) center.textContent = '';
       panelTimer -= dt;
-      if (panelTimer > 0) {
-        if (centerTimer > 0 && (centerTimer -= dt) <= 0) center.textContent = '';
-        return;
-      }
+      if (panelTimer > 0) return;
       panelTimer = 0.1; // rebuild the panels 10 times a second, not every frame
       $('round').textContent = String(round);
-      $('roundInfo').textContent = info;
+      $('roundInfo').innerHTML = info;
       $('board').innerHTML = racers
         .slice()
         .sort((a, b) => b.score - a.score)
-        .map((r) => `<div class="g-boardrow ${r.out ? 'out' : ''}"><span class="g-dot" style="background:${r.color}"></span>
-          <span>${esc(r.name)}</span><b>${r.score}</b></div>`)
-        .join('') + `<div class="g-small">first to ${TARGET_SCORE}</div>`;
+        .map((r) => `<div class="g-boardrow ${r.out ? 'out' : ''}" style="--c:${r.color}">
+          <span class="g-dot"></span><span class="g-boardname">${esc(r.isHuman ? r.tagName + ' ' + r.species.name : r.name)}</span>
+          ${pips(r.score, 0, r.color)}<b>${r.score}</b></div>`)
+        .join('');
       $('players').innerHTML = humans
         .map((r) => {
-          const shove = r.shoveCooldown > 0 ? `shove ${r.shoveCooldown.toFixed(1)}s` : 'shove ready';
-          const item = r.item ? `<span class="g-itemchip" style="background:${ITEM_COLORS[r.item]}">${ITEM_LABELS[r.item]}</span>` : '<span class="g-small">no weapon</span>';
-          const state = r.out ? 'OUT' : r.finished ? 'FINISHED' : `${Math.round(Math.abs(r.speed) * 3.6)} km/h`;
-          return `<div class="g-panel g-pp" style="border-color:${r.color}"><b style="color:${r.color}">${esc(r.tagName)}</b>
-            <span class="g-small">${state}</span>${item}<span class="g-small">${shove}</span></div>`;
+          const cd = Math.max(0, r.shoveCooldown) / 2.2;
+          const state = r.out ? 'OUT' : r.finished ? 'FINISHED' : `${Math.round(Math.abs(r.speed) * 3.6)}<small> km/h</small>`;
+          return `<div class="g-pp ${r.out ? 'out' : ''}" style="--c:${r.color}">
+            <span class="g-ppname">${esc(r.tagName)}</span>
+            <span class="g-ppspeed">${state}</span>
+            ${itemIcon(r.item)}
+            <span class="g-shove ${cd > 0 ? '' : 'ready'}" style="--p:${(1 - cd) * 100}%">shove</span></div>`;
         })
         .join('');
-      if (centerTimer > 0) {
-        centerTimer -= dt;
-        if (centerTimer <= 0) center.textContent = '';
-      }
     },
     /** Remove name tags (new match with new racers). */
     clearTags() {

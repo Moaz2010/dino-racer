@@ -15,8 +15,8 @@ import { createAIBrain, updateAIControls, aiWantsItem, aiWantsShove } from './ai
 import { createRoundRules, TARGET_SCORE } from './rounds.js';
 import { createBuild } from './build.js';
 import { createItems } from './items.js';
-import { createRacerFx } from './effects.js';
-import { createLeaderCamera, leaderCameraTuning } from './camera.js';
+import { createRacerFx, createFx } from './effects.js';
+import { createLeaderCamera, leaderCameraTuning, placeBuildCamera } from './camera.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 import { SPECIES, SPECIES_ORDER, SLOT_COLORS } from './species.js';
@@ -25,13 +25,15 @@ import { connectedDevices, deviceLabel, readDevice, pressed, keyPressed, pollGam
 const SEATS = 4;
 const DEFAULT_SPECIES = ['raptor', 'triceratops', 'pteranodon', 'trex'];
 const AI_SKILL = [0.93, 0.9, 0.88, 0.91];
-const OFFSCREEN_GRACE = 0.15; // seconds fully off screen before you are out
+const OFFSCREEN_GRACE = 0.4; // seconds past the screen edge before you are out (play-test: 0.15 s felt unfair)
+const OUT_EDGE = 1.06; // how far past the edge (normalised screen units, 1 = the edge) counts as off screen
+const WARN_FROM = 0.5; // the red edge warning starts when a dino is in the bottom quarter of the screen
 const SCORES_MIN = 2.5; // seconds the scoreboard stays before it can be skipped
 const SCORES_AUTO = 7; // seconds before the next round starts by itself
 
 /** createDino for known types; a coloured placeholder box for species Youssef has not added yet. */
 function makeDino(type, color) {
-  if (DINO_TYPES[type]) return createDino(type);
+  if (DINO_TYPES[type]) return createDino(type, { color }); // A's ring (with a front notch) and accent colour
   const root = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 2.2), mat);
@@ -47,12 +49,19 @@ function makeDino(type, color) {
   return { root, setAnimation() {}, update() {} };
 }
 
-export function createMatch({ scene, camera, course, gui }) {
+export function createMatch({ scene, camera, course, gui, post = null }) {
   const data = {};
   const sound = createSound(camera);
   const build = createBuild({ scene, course, data });
   build.newMatch();
-  const items = createItems(scene, data, sound);
+  const fx = createFx(scene);
+  // Game feel hooks shared with items.js: particles, camera shake, a field-of-view punch.
+  const feel = { fx, shake: (a) => leaderCam.shake(a), kick: (d) => leaderCam.kick(d) };
+  const items = createItems(scene, data, sound, feel);
+  let ending = -1; // seconds left of the end-of-round beat (-1 = racing)
+  let realDt = 0;
+  let timeScale = 1; // < 1 for a short slow motion when someone crosses the finish
+  let tickAt = 0;
   const rules = createRoundRules(data);
   const events = [];
   const settings = { autopilot: false, itemsOn: true };
@@ -84,24 +93,97 @@ export function createMatch({ scene, camera, course, gui }) {
   const frustum = new THREE.Frustum();
   const projScreen = new THREE.Matrix4();
   const sphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
-  function onScreen(pos) {
+  const ndc = new THREE.Vector3();
+  /** Screen position of a racer's body: x, y in -1..1 when on screen. */
+  function screenOf(pos) {
     camera.updateMatrixWorld();
-    projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    frustum.setFromProjectionMatrix(projScreen);
-    sphere.center.copy(pos);
-    sphere.center.y += 1;
-    return frustum.intersectsSphere(sphere);
+    ndc.copy(pos);
+    ndc.y += 1;
+    return ndc.project(camera);
+  }
+  function onScreen(pos) {
+    const p = screenOf(pos);
+    return p.y > -OUT_EDGE && Math.abs(p.x) < OUT_EDGE && p.y < OUT_EDGE;
+  }
+  /** 0 = safe, 1 = at the bottom or side edge, more = past it. */
+  function edgeDanger(pos) {
+    const p = screenOf(pos);
+    const below = (-p.y - WARN_FROM) / (1 - WARN_FROM);
+    const side = (Math.abs(p.x) - 0.82) / 0.18;
+    return Math.max(0, below, side);
   }
 
   function leaderFocus() {
     const lead = rules.leader(racers) || racers[0];
     if (!lead) return null;
     focus.copy(lead.position);
-    return { point: focus, velocity: lead.vel, heading: data.centre.heading(lead.trackIndex + 6) };
+    // Gap (in metres along the road) from the leader to the last dino still racing: when the pack stretches,
+    // the camera leans back towards the stragglers (at most leaderCameraTuning.pack m; the leader stays on screen).
+    let last = Infinity;
+    for (const r of racers) if (r !== lead && !r.out && r.sink <= 0) last = Math.min(last, r.trackIndex);
+    const spacing = data.centre.length / Math.max(1, data.centre.count - 1);
+    const gap = last < Infinity ? Math.max(0, (lead.trackIndex - last) * spacing) : 0;
+    const extraBehind = THREE.MathUtils.clamp(gap - 6, 0, leaderCameraTuning.pack);
+    return { point: focus, velocity: lead.vel, heading: data.centre.heading(lead.trackIndex + 6), extraBehind };
   }
   const leaderCam = createLeaderCamera(camera, leaderFocus);
 
-  // ---- Lobby
+  // ---- Lobby: the four seats' dinos stand side by side up the start straight, facing a slow camera.
+  let lobbyDinos = [];
+  let lobbyKey = '';
+  let lobbyTime = 0;
+  const lobbyLook = new THREE.Vector3();
+  function lobbyFrame() {
+    const s = data.centre.at(Math.min(data.centre.count - 1, (data.spawnIndex || 0) + 22));
+    const fwd = s.tangent.clone().setY(0).normalize();
+    return { pos: s.pos, fwd, side: s.side, heading: Math.atan2(-fwd.x, -fwd.z) };
+  }
+  function buildLobbyDinos() {
+    const key = seats.map((s) => s.species).join();
+    if (key === lobbyKey && lobbyDinos.length) return;
+    lobbyKey = key;
+    for (const d of lobbyDinos) scene.remove(d.root);
+    const f = lobbyFrame();
+    lobbyDinos = seats.map((seat, i) => {
+      const d = makeDino(SPECIES[seat.species].model, SLOT_COLORS[i]);
+      // Screen left is the road's right side from a camera looking back down the road: P1 ends up on the left.
+      d.root.position.copy(f.pos).addScaledVector(f.side, (1.5 - i) * 4.4);
+      d.root.rotation.y = f.heading + (1.5 - i) * 0.12;
+      scene.add(d.root);
+      return d;
+    });
+  }
+  function clearLobbyDinos() {
+    for (const d of lobbyDinos) scene.remove(d.root);
+    lobbyDinos = [];
+    lobbyKey = '';
+  }
+  function updateLobby(dt) {
+    buildLobbyDinos();
+    lobbyTime += dt;
+    seats.forEach((seat, i) => {
+      const d = lobbyDinos[i];
+      if (!d) return;
+      d.setAnimation(seat.device ? 'run' : 'idle');
+      d.update(dt * (seat.device ? 0.6 : 1));
+    });
+    const f = lobbyFrame();
+    const sway = Math.sin(lobbyTime * 0.25) * 2.5;
+    camera.position.copy(f.pos).addScaledVector(f.fwd, 17).addScaledVector(f.side, sway).setY(5.2);
+    lobbyLook.copy(f.pos).addScaledVector(f.fwd, -1).setY(1.2);
+    camera.lookAt(lobbyLook);
+    camera.fov = 42;
+    camera.updateProjectionMatrix();
+  }
+  function cheer(i) {
+    const d = lobbyDinos[i];
+    if (!d) return;
+    d.setAnimation('win');
+    d.bump?.(1.2);
+    fx.sparks(d.root.position, SLOT_COLORS[i], 26, 9);
+    fx.shockwave(d.root.position, SLOT_COLORS[i], 5, 0.4);
+  }
+
   function renderLobby() {
     hud.renderLobby(
       seats.map((s, i) => ({
@@ -131,6 +213,8 @@ export function createMatch({ scene, camera, course, gui }) {
           seat.species = SPECIES_ORDER[(k + step + SPECIES_ORDER.length) % SPECIES_ORDER.length];
           sound.play('menu');
           renderLobby();
+          buildLobbyDinos();
+          cheer(seats.indexOf(seat));
         }
         if (pressed(dev, 'item')) {
           seat.device = null; // leave the seat
@@ -142,8 +226,9 @@ export function createMatch({ scene, camera, course, gui }) {
         if (free) {
           free.device = dev;
           sound.unlock();
-          sound.play('menu');
+          sound.play('respawn', 0.14);
           renderLobby();
+          cheer(seats.indexOf(free));
         }
       }
     }
@@ -154,6 +239,7 @@ export function createMatch({ scene, camera, course, gui }) {
   function toLobby() {
     paused = false;
     state = 'lobby';
+    for (const r of racers) r.dino.root.visible = false;
     hud.showBuildPanel(false);
     hud.showScreen('lobby');
     renderLobby();
@@ -177,21 +263,14 @@ export function createMatch({ scene, camera, course, gui }) {
       racer.tagName = `P${i + 1}`;
       racer.score = 0;
       racer.brain = createAIBrain({ skill: AI_SKILL[i], lane: [-2, 2, -1, 1][i] });
-      racer.fx = createRacerFx(racer);
-      // A ring in the player's colour under the dino: readable from the high shared camera.
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(1.5, 2.0, 32),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }),
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.12;
-      dino.root.add(ring);
+      racer.fx = createRacerFx(racer, fx);
       return racer;
     });
     humans = racers.filter((r) => r.isHuman);
   }
 
   function startMatch() {
+    clearLobbyDinos();
     sound.unlock();
     sound.play('menu');
     paused = false;
@@ -219,7 +298,19 @@ export function createMatch({ scene, camera, course, gui }) {
     hud.message(`ROUND ${round}: BUILD`, 1.6);
   }
 
+  // The build view is high above the course: no fog up there, and the lava dims so the path stands out.
+  function setBuildLook(on) {
+    if (scene.fog) {
+      scene.fog.near = on ? 3000 : 140;
+      scene.fog.far = on ? 6000 : 420;
+    }
+    const lava = course.floor?.material?.uniforms?.uGlow;
+    if (lava) lava.value = THREE.MathUtils.damp(lava.value, on ? 0.42 : 1, 4, on ? 0.016 : 1);
+  }
+
   function startCountdown() {
+    setBuildLook(false);
+    hud.message('', 0);
     hud.showBuildPanel(false);
     items.setSpots();
     items.reset();
@@ -238,7 +329,7 @@ export function createMatch({ scene, camera, course, gui }) {
     stats.rounds++;
     const order = rules.score(racers);
     const winner = order[0];
-    sound.play('finish');
+    ending = -1;
     matchWinner = null;
     const best = Math.max(...racers.map((r) => r.score));
     if (best >= TARGET_SCORE) {
@@ -265,8 +356,10 @@ export function createMatch({ scene, camera, course, gui }) {
   f.add(tuning, 'driftGrip', 0.5, 6);
   f.add(tuning, 'shoveForce', 5, 60);
   f.add(tuning, 'shoveRange', 2, 10);
-  f.add(leaderCameraTuning, 'height', 20, 120).name('camera height');
-  f.add(leaderCameraTuning, 'lookAhead', -10, 20).name('camera look ahead');
+  f.add(leaderCameraTuning, 'height', 10, 120).name('camera height');
+  f.add(leaderCameraTuning, 'back', 0, 60).name('camera back');
+  f.add(leaderCameraTuning, 'behind', -10, 20).name('camera aim behind leader');
+  f.add(leaderCameraTuning, 'fov', 25, 70).name('camera fov');
   f.add(settings, 'autopilot').name('autopilot (test)');
   f.close();
 
@@ -276,13 +369,21 @@ export function createMatch({ scene, camera, course, gui }) {
       const r = e.racer;
       if (e.type === 'hazard') {
         stats.hazards[e.effect] = (stats.hazards[e.effect] || 0) + 1;
+        if (e.effect === 'knock') {
+          fx.sparks(r.position, 0xffe070, 16, 10);
+          leaderCam.shake(0.35);
+        }
         if (r.isHuman && (e.effect === 'knock' || e.effect === 'wall')) sound.play('hit', 0.08);
+        if (e.effect === 'boost') fx.shockwave(r.position, 0x5cf2ff, 4, 0.3);
         if (r.isHuman && e.effect === 'boost') sound.play('boost', 0.08);
       }
       if (e.type === 'fell') {
         stats.falls++;
         stats.hazards[e.cause] = (stats.hazards[e.cause] || 0) + 1;
         if (r.isHuman) sound.play('fall');
+        if (e.cause === 'geyser') fx.burst(r.position, 0xff7a20);
+        else fx.splash(r.position);
+        leaderCam.shake(r.isHuman ? 0.35 : 0.2);
         hud.pop(e.cause === 'geyser' ? 'BOOM!' : e.cause === 'lava' ? 'SIZZLE!' : 'SPLASH!', r.position, camera, r.color);
       }
       if (e.type === 'sunk') {
@@ -290,6 +391,8 @@ export function createMatch({ scene, camera, course, gui }) {
         const p = respawnPoint(r, data);
         if (onScreen(p.position)) {
           respawn(r, p);
+          fx.shockwave(p.position, r.color, 4, 0.35);
+          fx.sparks(p.position, r.color, 10, 5);
           if (r.isHuman) sound.play('respawn');
         } else knockOut(r, 'fell behind');
       }
@@ -303,14 +406,29 @@ export function createMatch({ scene, camera, course, gui }) {
   function knockOut(r, cause) {
     if (!rules.knockOut(r, cause)) return;
     stats.outs++;
-    hud.pop('OUT!', r.position, camera, r.color);
-    sound.play('explosion', 0.1);
-    if (r.isHuman) hud.message(`${r.tagName} OUT!`, 1.2);
+    hud.pop('OUT!', r.position, camera, r.color, true);
+    fx.burst(r.position, r.color);
+    leaderCam.shake(0.7);
+    if (post) {
+      post.flashColor.set(r.color);
+      post.flash = 0.45;
+    }
+    sound.play('out', 0.14);
+    hud.knockout(r);
   }
 
   // ---- Per frame
-  function update(dt, time) {
+  function update(rawDt, time) {
     pollGamepads();
+    timeScale = Math.min(1, timeScale + rawDt * 1.4);
+    const dt = rawDt * (state === 'race' ? timeScale : 1);
+    realDt = rawDt;
+    if (post) {
+      post.flash = Math.max(0, post.flash - rawDt * 2.2);
+      if (state !== 'race') post.danger = THREE.MathUtils.damp(post.danger, 0, 6, rawDt);
+    }
+    fx.update(dt, camera, window.innerHeight);
+    fx.ambient(dt, state === 'lobby' ? data.centre.at(0).pos : camera.position, (p) => !course.onTrack(p));
     if (keyPressed('KeyM')) hud.message(sound.toggleMute() ? 'MUTED' : 'SOUND ON', 0.8);
     if (keyPressed('Escape') || keyPressed('KeyP')) setPaused(!paused);
     if (paused) {
@@ -320,11 +438,15 @@ export function createMatch({ scene, camera, course, gui }) {
       return;
     }
 
-    if (state === 'lobby') lobbyInput();
+    if (state === 'lobby') {
+      lobbyInput();
+      if (state === 'lobby') updateLobby(dt);
+    }
     else if (state === 'build') updateBuild(dt);
     else if (state === 'countdown' || state === 'race') updateRace(dt, time);
     else if (state === 'scores') updateScores(dt);
     else if (state === 'final') {
+      updateFinal(dt);
       if (keyPressed('Enter') || keyPressed('Space') || humans.some((h) => pressed(h.device, 'confirm'))) startMatch();
     }
 
@@ -341,11 +463,31 @@ export function createMatch({ scene, camera, course, gui }) {
     endControlsFrame();
   }
 
+  // Final: the camera circles the champion while confetti keeps coming.
+  let finalTime = 0;
+  function updateFinal(dt) {
+    if (!matchWinner) return;
+    finalTime += dt;
+    const w = matchWinner;
+    w.dino.root.visible = true;
+    w.dino.setAnimation('win');
+    w.dino.update(dt);
+    const a = finalTime * 0.35;
+    camera.position.set(w.position.x + Math.sin(a) * 13, 6.5, w.position.z + Math.cos(a) * 13);
+    lobbyLook.copy(w.position).setY(w.position.y + 3.2);
+    camera.lookAt(lobbyLook);
+    camera.fov = 40;
+    camera.updateProjectionMatrix();
+    if (Math.floor(finalTime / 0.9) !== Math.floor((finalTime - dt) / 0.9)) {
+      fx.confetti(w.position, [w.color, '#ffd23f', '#ffffff', '#ff7a2a'], 60);
+    }
+  }
+
   function roundInfo() {
     if (state === 'build') return 'building';
     if (state === 'scores') return 'scores';
     const alive = racers.filter((r) => !r.out).length;
-    return `${alive} of ${racers.length} still in, ${Math.round(course.length)} m course`;
+    return `${alive} of ${racers.length} still in &middot; ${Math.round(course.length)} m`;
   }
 
   function updateBuild(dt) {
@@ -358,23 +500,30 @@ export function createMatch({ scene, camera, course, gui }) {
     const held = human ? readDevice(dev) : { steer: 0, throttle: 0 };
     const before = b.turn;
     build.update(dt, input, held, settings.autopilot);
+    // Last 3 seconds of a human builder's turn: a ticking clock.
+    if (human && b.timer < 3.5 && Math.ceil(b.timer) !== tickAt) {
+      tickAt = Math.ceil(b.timer);
+      if (tickAt > 0) sound.play('tick', 0.1);
+    }
     if (b.turn !== before) {
       const last = b.log.at(-1);
-      if (last) hud.message(`${last.racer.name}: ${last.card.name}`, 1.2);
-      sound.play('item');
+      if (last) {
+        hud.message(`${last.racer.name}: ${last.card.name}`, 1.2, last.racer.color);
+        if (last.at) {
+          fx.sparks(last.at, last.racer.color, 30, 12);
+          fx.shockwave(last.at, last.racer.color, 14, 0.5);
+        }
+      }
+      sound.play('place');
     }
     if (build.done) {
       startCountdown();
       return;
     }
     hud.renderBuild(b, b.builder?.color || '#fff', human);
-    // Build camera: high over the end of the course (or the hazard cursor).
-    const t = build.focus();
-    const want = new THREE.Vector3(t.x + 18, 58, t.z + 34);
-    camera.position.lerp(want, 1 - Math.exp(-3 * dt));
-    camera.lookAt(t);
-    camera.fov = THREE.MathUtils.damp(camera.fov, 55, 3, dt);
-    camera.updateProjectionMatrix();
+    // Build camera: straight down over the whole course, the ghost piece and the hazard cursor included.
+    placeBuildCamera(camera, course.samples, build.extraPoints(), dt);
+    setBuildLook(true);
   }
 
   function updateRace(dt, time) {
@@ -382,15 +531,22 @@ export function createMatch({ scene, camera, course, gui }) {
       timer -= dt;
       const n = Math.ceil(timer);
       if (n !== lastCount && n > 0) {
-        hud.message(String(n), 0.9);
+        hud.countdown(String(n), ['#3cc46a', '#f2c230', '#e8413c'][n - 1] || '#fff');
         sound.play('countdown');
       }
       lastCount = n;
       if (timer <= 0) {
         state = 'race';
         raceTime = 0;
-        hud.message('GO!', 0.8);
+        hud.countdown('GO!', '#ffd23f', true);
         sound.play('go');
+        leaderCam.kick(7);
+        leaderCam.shake(0.3);
+        if (post) {
+          post.flashColor.set('#fff4d0');
+          post.flash = 0.35;
+        }
+        for (const r of racers) fx.dust(r.position, 0xd9c4a0, 8, 2);
       }
     }
     const racing = state === 'race';
@@ -413,10 +569,19 @@ export function createMatch({ scene, camera, course, gui }) {
           const hit = shove(r, racers);
           if (hit) {
             stats.shoves++;
-            if (hit.length) sound.play('bump', 0.1);
+            const reach = tuning.shoveRange * (r.species.shoveReach || 1);
+            fx.shockwave(r.position, r.color, reach + 1, 0.28);
+            fx.dust(r.position, 0xd9c4a0, 5, 2);
+            sound.play('shove', r.isHuman ? 0.12 : 0.06);
+            if (hit.length) {
+              sound.play('bump', 0.12);
+              for (const v of hit) fx.sparks(v.position, r.color, 12, 9);
+              leaderCam.shake(0.3);
+            }
           }
         }
-        const wantItem = items.enabled && (ai ? aiWantsItem(r, racers) : pressed(r.device, 'item'));
+        // No weapons in the first 3.5 s (the first item boxes sit at the start: no grid wipe-outs).
+        const wantItem = items.enabled && raceTime > 3.5 && (ai ? aiWantsItem(r, racers) : pressed(r.device, 'item'));
         if (wantItem) {
           const item = r.item;
           if (items.useItem(r, racers)) stats.weapons[item] = (stats.weapons[item] || 0) + 1;
@@ -425,9 +590,17 @@ export function createMatch({ scene, camera, course, gui }) {
       integrateRacer(r, controls, dt, { data, events });
       if (racing) {
         const ev = rules.update(r, raceTime);
-        if (ev === 'finish') {
-          hud.message(`${r.name} FINISHED!`, 1.6);
+        if (ev === 'finish' && r === rules.winnerByFinish) {
+          hud.message(`${r.name} FINISHED!`, 2.2, r.color);
           sound.play('finish');
+          timeScale = 0.25; // a short slow motion as the winner crosses the line
+          fx.confetti(r.position, [r.color, '#ffd23f', '#ffffff', '#ff7a2a'], 140);
+          fx.shockwave(r.position, '#ffd23f', 16, 0.7);
+          leaderCam.kick(6);
+          if (post) {
+            post.flashColor.set('#ffffff');
+            post.flash = 0.5;
+          }
         } else if (ev === 'checkpoint' && r.isHuman) sound.play('lap', 0.06);
       }
     }
@@ -441,15 +614,34 @@ export function createMatch({ scene, camera, course, gui }) {
 
     leaderCam.update(dt);
 
-    // Off the shared screen = out (after the first moments of the race).
-    if (racing && raceTime > 1.5) {
-      for (const r of racers) {
-        if (r.out || r.finished || r.sink > 0) continue;
-        r.offscreen = onScreen(r.position) ? 0 : r.offscreen + dt;
-        if (r.offscreen > OFFSCREEN_GRACE) knockOut(r, 'off screen');
+    // Off the shared screen = out (after the first moments of the race). Close to the edge: red warning glow.
+    let danger = 0;
+    for (const r of racers) {
+      r.danger = 0;
+      if (r.out || r.finished || r.sink > 0 || !racing) continue;
+      r.danger = edgeDanger(r.position);
+      danger = Math.max(danger, Math.min(1, r.danger) * (r.isHuman ? 1 : 0.6));
+      if (raceTime <= 1.5 || ending >= 0) continue;
+      r.offscreen = onScreen(r.position) ? 0 : r.offscreen + dt;
+      if (r.offscreen > OFFSCREEN_GRACE) knockOut(r, 'off screen');
+    }
+    if (post) post.danger = THREE.MathUtils.damp(post.danger, danger, 8, dt);
+    // The round is decided: let the moment play out (slow motion, confetti) for a beat, then the scores.
+    if (racing && ending < 0 && rules.isOver(racers, raceTime)) {
+      ending = 1.7;
+      if (!rules.winnerByFinish) {
+        const last = racers.find((r) => !r.out);
+        if (last) {
+          hud.message(`${last.isHuman ? last.tagName : last.name} survives!`, 2, last.color);
+          fx.confetti(last.position, [last.color, '#ffd23f', '#ffffff'], 100);
+          timeScale = 0.3;
+        }
       }
     }
-    if (racing && rules.isOver(racers, raceTime)) endRound();
+    if (ending >= 0) {
+      ending -= realDt;
+      if (ending < 0) endRound();
+    }
   }
 
   function updateScores(dt) {
@@ -468,8 +660,9 @@ export function createMatch({ scene, camera, course, gui }) {
         const order = racers.slice().sort((a, b) => b.score - a.score);
         for (const r of racers) r.round.points = 0;
         hud.renderFinal(matchWinner, order);
+        finalTime = 0;
+        sound.play('win', 0.14);
         hud.showScreen('final');
-        sound.play('finish');
       } else {
         round++;
         startBuild();

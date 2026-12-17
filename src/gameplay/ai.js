@@ -8,7 +8,7 @@ import { tuning } from './racer.js';
 const target = new THREE.Vector3();
 const probe = new THREE.Vector3();
 /** Corner speeds (m/s) the AI slows to: gentle bends .. sharp corners and S-bends. */
-export const AI_CORNER = { fast: 30, slow: 17 };
+export const AI_CORNER = { fast: 25, slow: 13 }; // scaled with the 30 m/s top speed (was 30 / 17)
 const AVOID = new Set(['tar', 'bones', 'geyser', 'lava', 'stomper']);
 
 export function createAIBrain({ skill = 0.9, lane = 0, phase = Math.random() * 10 } = {}) {

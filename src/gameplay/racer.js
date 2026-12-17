@@ -19,9 +19,11 @@ const PX = 0.1; // metres per spec pixel (CELL = 12 m = 120 px)
 // Live-tunable numbers (see the Tuning panel). Write good values back here.
 export const tuning = {
   turnRate: 3.3, // rad/s at full steering
-  accel: 950 * PX, // m/s^2
-  brake: 760 * PX,
-  maxSpeed: 430 * PX, // m/s (43, about 155 km/h)
+  // Play-test change (17 Dec): the spec's 43 m/s crossed a 12 m cell in 0.28 s, rounds lasted 7 s and the
+  // closer race camera could not keep up. 30 m/s (108 km/h) with the same accel-to-top ratio reads clearly.
+  accel: 950 * PX * 0.7, // m/s^2 (spec 95)
+  brake: 760 * PX * 0.7, // spec 76
+  maxSpeed: 430 * PX * 0.7, // m/s (30; spec 43)
   reverseMax: 9,
   dragOn: 0.4, // 1/s while on throttle
   dragOff: 1.6, // 1/s off throttle
@@ -40,7 +42,7 @@ export const tuning = {
   respawnBack: 60 * PX, // half a cell back (6 m)
   respawnStun: 0.4,
   ghostTime: 1.0,
-  stunTime: 1.0, // spin after a weapon hit
+  stunTime: 0.7, // spin after a weapon hit (play-test: 1.0 s with the speed cut to 30% sent the victim off screen)
   invulnTime: 1.2, // blink after a weapon hit
   radius: 1.1, // collision circle
   bounce: 0.5, // restitution in dino-to-dino bumps
@@ -139,7 +141,7 @@ export function hitRacer(racer, pushVelocity, { stun = tuning.stunTime, spin = t
   if (racer.spin || racer.invuln > 0 || racer.ghost > 0 || racer.sink > 0 || racer.out) return false;
   racer.stun = Math.max(racer.stun, stun);
   racer.spin = spin;
-  racer.vel.multiplyScalar(0.3);
+  racer.vel.multiplyScalar(0.5);
   racer.boost = 0;
   racer.drift.active = false;
   if (pushVelocity) racer.push.add(pushVelocity);
@@ -160,6 +162,8 @@ export function fall(racer, cause, events) {
   racer.boost = 0;
   racer.spin = false;
   if (cause === 'geyser') racer.vy = 12; // tossed up by the blast
+  racer.dino.setGhost?.(false);
+  racer.dino.setAnimation(cause === 'geyser' ? 'hit' : 'sink');
   events?.push({ type: 'fell', racer, cause });
 }
 
@@ -234,9 +238,9 @@ export function integrateRacer(racer, controls, dt, { data, events }) {
     racer.boost -= dt;
     if (racer.boost <= 0) racer.boostKind = null;
   }
-  // Blink while protected.
-  const blink = racer.invuln > 0 || racer.ghost > 0;
-  root.visible = blink ? Math.floor((racer.invuln + racer.ghost) * 12) % 2 === 0 : true;
+  // Ghost after a respawn: A's see-through pulse in the player colour. Blink after a weapon hit.
+  racer.dino.setGhost?.(racer.ghost > 0);
+  root.visible = racer.invuln > 0 ? Math.floor(racer.invuln * 12) % 2 === 0 : true;
 
   const c = racer.stun > 0 || racer.finished ? NO_CONTROLS : controls;
 
@@ -350,7 +354,7 @@ export function integrateRacer(racer, controls, dt, { data, events }) {
   if (racer.spin) root.rotation.y += 12 * dt;
   else root.rotation.y = racer.heading + racer.driftYaw;
   if (racer.finished) racer.dino.setAnimation('win');
-  else racer.dino.setAnimation(racer.spin ? 'hit' : Math.abs(racer.speed) > 1 ? 'run' : 'idle');
+  else racer.dino.setAnimation(racer.spin ? 'hit' : racer.stun > 0 ? 'stunned' : Math.abs(racer.speed) > 1 ? 'run' : 'idle');
 }
 
 const hazardList = [];
@@ -420,7 +424,7 @@ export const solid = (r) => !r.out && r.sink <= 0 && r.ghost <= 0;
 export function shove(racer, racers) {
   if (racer.shoveCooldown > 0 || racer.stun > 0 || !solid(racer) && racer.ghost <= 0) return null;
   racer.shoveCooldown = tuning.shoveCooldown;
-  racer.dino.setAnimation('attack');
+  racer.dino.setAnimation('shove');
   const reach = tuning.shoveRange * (racer.species.shoveReach || 1);
   const hit = [];
   for (const r of racers) {
@@ -433,6 +437,7 @@ export function shove(racer, racers) {
     r.push.addScaledVector(tmp, tuning.shoveForce * (racer.mass / r.mass));
     r.stun = Math.max(r.stun, tuning.shoveStun * (racer.species.shoveStun || 1));
     r.drift.active = false;
+    r.dino.bump?.(1.4 * (racer.mass / r.mass));
     hit.push(r);
   }
   return hit;

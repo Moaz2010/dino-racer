@@ -47,21 +47,50 @@ export function createBuild({ scene, course, data }) {
   hazardGroup.name = 'placed_hazards';
   scene.add(hazardGroup);
 
-  // ---- Hazard cursor marker (a glowing ring with a pin)
+  // ---- Hazard cursor marker: a glowing ring the size of the hazard, a light beam you can see from the high
+  // build camera, and a bobbing pin. Green = you can drop it here, red = not allowed (start, finish, taken).
   const marker = new THREE.Group();
-  const markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.9, 40), markMat);
+  const markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.2, 48), markMat);
   ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.15;
-  const pin = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2, 12), markMat);
+  ring.position.y = 0.2;
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 26, 32, 1, true), beamMat);
+  beam.position.y = 13;
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.6, 4), markMat);
   pin.rotation.x = Math.PI;
-  marker.add(ring, pin);
+  marker.add(ring, beam, pin);
   marker.visible = false;
   scene.add(marker);
 
-  // ---- Ghost preview of a road piece
-  const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+  // ---- Ghost preview of a road piece: a glowing strip in the builder's colour with chevrons flowing along it
+  const ghostMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uFlash: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uTime, uFlash;
+      varying vec2 vUv;
+      void main() {
+        float edge = smoothstep(0.08, 0.0, vUv.x) + smoothstep(0.92, 1.0, vUv.x);
+        float chev = fract((vUv.y * 0.12 - abs(vUv.x - 0.5) * 0.9) - uTime * 0.9);
+        float arrow = smoothstep(0.0, 0.06, chev) * (1.0 - smoothstep(0.22, 0.3, chev));
+        float pulse = 0.75 + 0.25 * sin(uTime * 6.0);
+        vec3 col = uColor * (0.5 + arrow * 0.9 + edge * 2.6 * pulse) + uFlash * 3.0;
+        float a = clamp(0.28 + arrow * 0.35 + edge * 0.9 + uFlash, 0.0, 1.0);
+        gl_FragColor = vec4(col, a);
+      }
+    `,
+  });
   let ghost = null;
+  let ghostPts = [];
+  const stamps = []; // flashes where a piece was just placed
 
   function placedHits(pos) {
     const out = [];
@@ -110,23 +139,19 @@ export function createBuild({ scene, course, data }) {
     return pts;
   }
 
-  function showGhost(id, color) {
-    if (ghost) {
-      scene.remove(ghost);
-      ghost.geometry.dispose();
-      ghost = null;
-    }
-    if (!id) return;
-    const pts = ghostPoints(id);
-    const half = course.width / 2;
+  function ghostGeometry(pts, half, y = 0.08) {
     const pos = [];
+    const uv = [];
     const idx = [];
     const side = new THREE.Vector3();
+    let dist = 0;
     pts.forEach((p, i) => {
       const next = pts[Math.min(i + 1, pts.length - 1)];
       const prev = pts[Math.max(i - 1, 0)];
+      if (i > 0) dist += p.distanceTo(prev);
       side.set(-(next.z - prev.z), 0, next.x - prev.x).normalize();
-      pos.push(p.x - side.x * half, p.y, p.z - side.z * half, p.x + side.x * half, p.y, p.z + side.z * half);
+      pos.push(p.x - side.x * half, y, p.z - side.z * half, p.x + side.x * half, y, p.z + side.z * half);
+      uv.push(1, dist, 0, dist);
       if (i > 0) {
         const b = i * 2;
         idx.push(b - 2, b - 1, b, b - 1, b + 1, b);
@@ -134,11 +159,36 @@ export function createBuild({ scene, course, data }) {
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
-    ghostMat.color.set(color);
-    ghost = new THREE.Mesh(geo, ghostMat);
+    return geo;
+  }
+
+  function showGhost(id, color) {
+    if (ghost) {
+      scene.remove(ghost);
+      ghost.geometry.dispose();
+      ghost = null;
+    }
+    ghostPts = [];
+    if (!id) return;
+    ghostPts = ghostPoints(id);
+    ghostMat.uniforms.uColor.value.set(color);
+    ghost = new THREE.Mesh(ghostGeometry(ghostPts, course.width / 2), ghostMat);
     ghost.renderOrder = 2;
     scene.add(ghost);
+  }
+
+  /** A bright flash of the piece that was just played, sinking onto the new stones. */
+  function stamp(id, color) {
+    const pts = ghostPoints(id);
+    const mat = ghostMat.clone();
+    mat.uniforms.uColor.value.set(color);
+    mat.uniforms.uFlash.value = 1;
+    const mesh = new THREE.Mesh(ghostGeometry(pts, course.width / 2 + 0.6, 0.12), mat);
+    mesh.renderOrder = 3;
+    scene.add(mesh);
+    stamps.push({ mesh, age: 0 });
   }
 
   // ---- Hazard spots
@@ -188,7 +238,8 @@ export function createBuild({ scene, course, data }) {
     const card = state.hand[state.highlight];
     showGhost(null);
     if (card.kind === 'piece') {
-      if (course.addPiece(card.id)) state.log.push({ racer: state.builder, card });
+      if (course.canPlace(card.id)) stamp(card.id, state.builder?.color || '#fff');
+      if (course.addPiece(card.id)) state.log.push({ racer: state.builder, card, at: course.endFrame.pos.clone() });
       refresh();
       nextTurn();
       return;
@@ -210,7 +261,7 @@ export function createBuild({ scene, course, data }) {
     const card = state.hand[state.highlight];
     if (ci >= 0) {
       addHazard(card, ci, LANES[state.cursor.lane]);
-      state.log.push({ racer: state.builder, card });
+      state.log.push({ racer: state.builder, card, at: marker.position.clone() });
     }
     marker.visible = false;
     refresh();
@@ -311,12 +362,38 @@ export function createBuild({ scene, course, data }) {
       if (state.mode !== 'place') return;
       const s = cellSample(state.cursor.cell);
       marker.position.copy(s.pos).addScaledVector(s.side, LANES[state.cursor.lane] * (course.width / 2 - 2.2));
-      markMat.color.set(validCell(state.cursor.cell) ? 0x5cff7a : 0xff4a3a);
-      pin.position.y = 3.5 + Math.sin(performance.now() / 150) * 0.4;
+      const ok = validCell(state.cursor.cell);
+      markMat.color.set(ok ? 0x5cff7a : 0xff4a3a);
+      beamMat.color.set(ok ? 0x5cff7a : 0xff4a3a);
+      const t = performance.now() / 1000;
+      pin.position.y = 7 + Math.sin(t * 6) * 0.8;
+      pin.rotation.y = t * 2;
+      ring.scale.setScalar(1 + 0.08 * Math.sin(t * 8));
     },
     /** Animate the placed hazards (call every frame). */
     tick(dt, time) {
       for (const h of state.hazards) h.obj.update(dt, time);
+      ghostMat.uniforms.uTime.value = time;
+      for (let i = stamps.length - 1; i >= 0; i--) {
+        const st = stamps[i];
+        st.age += dt;
+        const k = st.age / 0.6;
+        st.mesh.material.uniforms.uFlash.value = Math.max(0, 1 - k);
+        st.mesh.material.uniforms.uTime.value = time;
+        st.mesh.position.y = 1.5 * Math.max(0, 1 - k * 2);
+        if (k >= 1) {
+          scene.remove(st.mesh);
+          st.mesh.geometry.dispose();
+          st.mesh.material.dispose();
+          stamps.splice(i, 1);
+        }
+      }
+    },
+    /** Points the build camera keeps on screen (the ghost piece, the hazard cursor). */
+    extraPoints() {
+      const out = ghostPts.length ? [ghostPts[0], ghostPts.at(-1)] : [];
+      if (marker.visible) out.push(marker.position);
+      return out;
     },
     get done() {
       return state.mode === 'done';

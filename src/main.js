@@ -10,18 +10,19 @@ import { createLighting } from './world/lighting.js';
 
 import { createMatch } from './gameplay/match.js';
 
-const { renderer, scene, camera } = createRenderer(document.getElementById('app'));
+const { renderer, scene, camera, render, post } = createRenderer(document.getElementById('app'));
 const { gui, stats } = createDebug();
-const loop = createLoop({ renderer, scene, camera, stats });
+const loop = createLoop({ renderer, scene, camera, stats, render });
 
 // ---- World (B): the grid course over a lava floor. Gameplay grows it every round (course.addPiece).
 const lighting = createLighting(scene);
-const course = createCourse(scene);
+// Start track: 8 straight cells + 16 random pieces (about 45 cells), so the first race lasts about half a minute.
+const course = createCourse(scene, { startPieces: 16 });
 const fB = gui.addFolder('World (B)');
 fB.add(lighting.sun, 'intensity', 0, 6).name('sun');
 
 // ---- Match (C): lobby, build, race, scores.
-const match = createMatch({ scene, camera, course, gui });
+const match = createMatch({ scene, camera, course, gui, post });
 
 loop.add((dt, time) => {
   match.update(dt, time);
@@ -32,4 +33,4 @@ loop.add((dt, time) => {
 loop.start();
 
 // Handy in the browser console while developing: __game.match.racers[0].speed, etc.
-if (import.meta.env.DEV) window.__game = { scene, match, course, camera };
+if (import.meta.env.DEV || location.search.includes('debug')) window.__game = { scene, match, course, camera };
