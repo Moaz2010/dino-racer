@@ -11,7 +11,7 @@
 // Hazards are built with B's createObstacle (obstacles.js) and kept in our own group until B's task 9 adds
 // course.placeHazard; the effects reach the racers through data.hazardsAt (courseData.js).
 import * as THREE from 'three';
-import { drawHand } from '../world/course.js';
+import { drawHand, getStoneTexture } from '../world/course.js';
 import { getPiece } from '../world/pieces.js';
 import { createObstacle } from '../world/obstacles.js';
 import { buildCourseData } from './courseData.js';
@@ -63,33 +63,64 @@ export function createBuild({ scene, course, data }) {
   marker.visible = false;
   scene.add(marker);
 
-  // ---- Ghost preview of a road piece: a glowing strip in the builder's colour with chevrons flowing along it
+  // ---- Ghost preview of a road piece: the real stones, tinted and see-through in the builder's colour, floating
+  // a little above the lava with glowing edges and chevrons flowing along it. It drops into place when played.
   const ghostMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uFlash: { value: 0 } },
+    uniforms: {
+      uColor: { value: new THREE.Color(1, 1, 1) },
+      uTime: { value: 0 },
+      uFlash: { value: 0 },
+      uMap: { value: getStoneTexture() },
+      uWidth: { value: course.width },
+    },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
-      uniform float uTime, uFlash;
+      uniform float uTime, uFlash, uWidth;
+      uniform sampler2D uMap;
       varying vec2 vUv;
       void main() {
-        float edge = smoothstep(0.08, 0.0, vUv.x) + smoothstep(0.92, 1.0, vUv.x);
+        vec3 stone = texture2D(uMap, vec2(1.0 - vUv.x, vUv.y / uWidth)).rgb;
+        float edge = smoothstep(0.07, 0.0, vUv.x) + smoothstep(0.93, 1.0, vUv.x);
         float chev = fract((vUv.y * 0.12 - abs(vUv.x - 0.5) * 0.9) - uTime * 0.9);
         float arrow = smoothstep(0.0, 0.06, chev) * (1.0 - smoothstep(0.22, 0.3, chev));
         float pulse = 0.75 + 0.25 * sin(uTime * 6.0);
-        vec3 col = uColor * (0.5 + arrow * 0.9 + edge * 2.6 * pulse) + uFlash * 3.0;
-        float a = clamp(0.28 + arrow * 0.35 + edge * 0.9 + uFlash, 0.0, 1.0);
+        vec3 col = mix(stone, uColor, 0.45) * 0.9 + uColor * (arrow * 0.6 + edge * 2.6 * pulse) + uFlash * 3.0;
+        float a = clamp(0.62 + arrow * 0.2 + edge + uFlash, 0.0, 1.0);
         gl_FragColor = vec4(col, a);
       }
     `,
   });
   let ghost = null;
   let ghostPts = [];
+  // Hazard preview: the real obstacle (B's createObstacle), standing where the cursor is.
+  const previewGroup = new THREE.Group();
+  previewGroup.name = 'hazard_preview';
+  scene.add(previewGroup);
+  let hzPreview = null; // { key, obj }
+  function clearPreview() {
+    if (!hzPreview) return;
+    previewGroup.remove(hzPreview.obj.object);
+    hzPreview.obj.object.traverse((o) => {
+      if (o.material && !o.material.userData?.keep) o.material.dispose?.();
+    });
+    hzPreview = null;
+  }
+  function syncPreview(card) {
+    const key = card ? `${card.type}|${state.cursor.cell}|${state.cursor.lane}` : '';
+    if (hzPreview?.key === key) return;
+    clearPreview();
+    if (!card) return;
+    const s = cellSample(state.cursor.cell);
+    const obj = createObstacle(previewGroup, { pos: s.pos, heading: s.heading, side: s.side }, { type: card.type, lane: LANES[state.cursor.lane], period: 3, offset: 0 }, course.width / 2);
+    if (obj) hzPreview = { key, obj };
+  }
   const stamps = []; // flashes where a piece was just placed
 
   function placedHits(pos) {
@@ -176,6 +207,7 @@ export function createBuild({ scene, course, data }) {
     ghostMat.uniforms.uColor.value.set(color);
     ghost = new THREE.Mesh(ghostGeometry(ghostPts, course.width / 2), ghostMat);
     ghost.renderOrder = 2;
+    ghost.position.y = 1.2; // floats above the lava until it is played
     scene.add(ghost);
   }
 
@@ -264,6 +296,7 @@ export function createBuild({ scene, course, data }) {
       state.log.push({ racer: state.builder, card, at: marker.position.clone() });
     }
     marker.visible = false;
+    clearPreview();
     refresh();
     nextTurn();
   }
@@ -364,6 +397,7 @@ export function createBuild({ scene, course, data }) {
       marker.position.copy(s.pos).addScaledVector(s.side, LANES[state.cursor.lane] * (course.width / 2 - 2.2));
       const ok = validCell(state.cursor.cell);
       markMat.color.set(ok ? 0x5cff7a : 0xff4a3a);
+      syncPreview(state.hand[state.highlight]);
       beamMat.color.set(ok ? 0x5cff7a : 0xff4a3a);
       const t = performance.now() / 1000;
       pin.position.y = 7 + Math.sin(t * 6) * 0.8;
@@ -374,6 +408,8 @@ export function createBuild({ scene, course, data }) {
     tick(dt, time) {
       for (const h of state.hazards) h.obj.update(dt, time);
       ghostMat.uniforms.uTime.value = time;
+      if (ghost) ghost.position.y = 1.0 + Math.sin(time * 3) * 0.35;
+      if (hzPreview) hzPreview.obj.update(dt, time);
       for (let i = stamps.length - 1; i >= 0; i--) {
         const st = stamps[i];
         st.age += dt;
@@ -388,6 +424,10 @@ export function createBuild({ scene, course, data }) {
           stamps.splice(i, 1);
         }
       }
+    },
+    /** Where the hazard cursor is (for its label). */
+    cursorPoint() {
+      return marker.position;
     },
     /** Points the build camera keeps on screen (the ghost piece, the hazard cursor). */
     extraPoints() {

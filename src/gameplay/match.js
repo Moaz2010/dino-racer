@@ -31,9 +31,45 @@ const WARN_FROM = 0.5; // the red edge warning starts when a dino is in the bott
 const SCORES_MIN = 2.5; // seconds the scoreboard stays before it can be skipped
 const SCORES_AUTO = 7; // seconds before the next round starts by itself
 
+/**
+ * A cartoon outline in the player's colour around a dino model (inverted hull: a back-face copy of each skinned
+ * mesh, pushed out along its normals in the vertex shader). From the high race camera this is what tells you
+ * "the red one is me", whatever colour the species itself is.
+ */
+const OUTLINE = 0.07; // model units (the dino is drawn 1.7x, so about 12 cm)
+function addOutline(dino, color) {
+  dino.ready?.then((model) => {
+    if (!model) return;
+    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+  transformed += normalize(objectNormal) * ${OUTLINE.toFixed(3)};`,
+      );
+    };
+    const meshes = [];
+    model.traverse((o) => o.isSkinnedMesh && meshes.push(o));
+    for (const m of meshes) {
+      const hull = new THREE.SkinnedMesh(m.geometry, mat);
+      hull.bind(m.skeleton, m.bindMatrix);
+      hull.position.copy(m.position);
+      hull.quaternion.copy(m.quaternion);
+      hull.scale.copy(m.scale);
+      hull.frustumCulled = false;
+      hull.name = 'outline';
+      m.parent.add(hull);
+    }
+  });
+}
+
 /** createDino for known types; a coloured placeholder box for species Youssef has not added yet. */
 function makeDino(type, color) {
-  if (DINO_TYPES[type]) return createDino(type, { color }); // A's ring (with a front notch) and accent colour
+  if (DINO_TYPES[type]) {
+    const dino = createDino(type, { color }); // A's ring (with a front notch) and accent colour
+    addOutline(dino, color);
+    return dino;
+  }
   const root = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 2.2), mat);
@@ -58,6 +94,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
   // Game feel hooks shared with items.js: particles, camera shake, a field-of-view punch.
   const feel = { fx, shake: (a) => leaderCam.shake(a), kick: (d) => leaderCam.kick(d) };
   const items = createItems(scene, data, sound, feel);
+  let buildTime = 0;
   let ending = -1; // seconds left of the end-of-round beat (-1 = racing)
   let realDt = 0;
   let timeScale = 1; // < 1 for a short slow motion when someone crosses the finish
@@ -123,7 +160,8 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     for (const r of racers) if (r !== lead && !r.out && r.sink <= 0) last = Math.min(last, r.trackIndex);
     const spacing = data.centre.length / Math.max(1, data.centre.count - 1);
     const gap = last < Infinity ? Math.max(0, (lead.trackIndex - last) * spacing) : 0;
-    const extraBehind = THREE.MathUtils.clamp(gap - 6, 0, leaderCameraTuning.pack);
+    // Before GO the camera looks up the road instead (the start line sits low on screen, the course ahead shows).
+    const extraBehind = state === 'countdown' ? -12 : THREE.MathUtils.clamp(gap - 6, 0, leaderCameraTuning.pack);
     return { point: focus, velocity: lead.vel, heading: data.centre.heading(lead.trackIndex + 6), extraBehind };
   }
   const leaderCam = createLeaderCamera(camera, leaderFocus);
@@ -134,7 +172,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
   let lobbyTime = 0;
   const lobbyLook = new THREE.Vector3();
   function lobbyFrame() {
-    const s = data.centre.at(Math.min(data.centre.count - 1, (data.spawnIndex || 0) + 22));
+    const s = data.centre.at(Math.min(data.centre.count - 1, (data.spawnIndex || 0) + 40));
     const fwd = s.tangent.clone().setY(0).normalize();
     return { pos: s.pos, fwd, side: s.side, heading: Math.atan2(-fwd.x, -fwd.z) };
   }
@@ -288,6 +326,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
 
   function startBuild() {
     state = 'build';
+    buildTime = 0;
     hud.showScreen(null);
     hud.showBuildPanel(true);
     placeOnGrid();
@@ -305,20 +344,21 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
       scene.fog.far = on ? 6000 : 420;
     }
     const lava = course.floor?.material?.uniforms?.uGlow;
-    if (lava) lava.value = THREE.MathUtils.damp(lava.value, on ? 0.42 : 1, 4, on ? 0.016 : 1);
+    if (lava) lava.value = THREE.MathUtils.damp(lava.value, on ? 0.3 : 1, 4, on ? 0.016 : 1);
   }
 
   function startCountdown() {
     setBuildLook(false);
     hud.message('', 0);
     hud.showBuildPanel(false);
+    hud.cursor(null);
     items.setSpots();
     items.reset();
     placeOnGrid();
     rules.reset(racers);
     for (const r of racers) r.offscreen = 0;
     state = 'countdown';
-    timer = 3.999;
+    timer = 3.6; // a short settle, then 3, 2, 1, GO
     lastCount = 4;
     raceTime = 0;
     leaderCam.snap();
@@ -411,7 +451,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     leaderCam.shake(0.7);
     if (post) {
       post.flashColor.set(r.color);
-      post.flash = 0.45;
+      post.flash = 0.22;
     }
     sound.play('out', 0.14);
     hud.knockout(r);
@@ -425,7 +465,10 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     realDt = rawDt;
     if (post) {
       post.flash = Math.max(0, post.flash - rawDt * 2.2);
-      if (state !== 'race') post.danger = THREE.MathUtils.damp(post.danger, 0, 6, rawDt);
+      if (state !== 'race') {
+        post.danger = THREE.MathUtils.damp(post.danger, 0, 6, rawDt);
+        post.speed = THREE.MathUtils.damp(post.speed, 0, 6, rawDt);
+      }
     }
     fx.update(dt, camera, window.innerHeight);
     fx.ambient(dt, state === 'lobby' ? data.centre.at(0).pos : camera.position, (p) => !course.onTrack(p));
@@ -456,7 +499,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
         r.dino.update(dt);
         r.fx.update(dt, time);
       }
-      hud.update(dt, { camera, racers, round, humans, info: roundInfo() });
+      hud.update(dt, { camera, racers, round, humans, info: roundInfo(), tags: state !== 'build' });
     }
     const fastest = humans.reduce((m, r) => Math.max(m, Math.abs(r.speed)), 0);
     sound.setEngine(fastest / tuning.maxSpeed, state === 'race' || state === 'countdown');
@@ -473,13 +516,13 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     w.dino.setAnimation('win');
     w.dino.update(dt);
     const a = finalTime * 0.35;
-    camera.position.set(w.position.x + Math.sin(a) * 13, 6.5, w.position.z + Math.cos(a) * 13);
-    lobbyLook.copy(w.position).setY(w.position.y + 3.2);
+    camera.position.set(w.position.x + Math.sin(a) * 15, 9, w.position.z + Math.cos(a) * 15);
+    lobbyLook.copy(w.position).setY(w.position.y - 3.5); // the champion sits in the top half, above the card
     camera.lookAt(lobbyLook);
     camera.fov = 40;
     camera.updateProjectionMatrix();
     if (Math.floor(finalTime / 0.9) !== Math.floor((finalTime - dt) / 0.9)) {
-      fx.confetti(w.position, [w.color, '#ffd23f', '#ffffff', '#ff7a2a'], 60);
+      fx.confetti(w.position, [w.color, '#ffd23f', '#ffffff', '#ff7a2a'], 70, 0.3);
     }
   }
 
@@ -521,8 +564,13 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
       return;
     }
     hud.renderBuild(b, b.builder?.color || '#fff', human);
+    const card = b.hand[b.highlight];
+    hud.cursor(b.mode === 'place' ? build.cursorPoint() : null, card?.name || '', build.validCell(b.cursor.cell), b.builder?.color, camera);
     // Build camera: straight down over the whole course, the ghost piece and the hazard cursor included.
-    placeBuildCamera(camera, course.samples, build.extraPoints(), dt);
+    // First a look at the whole course, then the camera settles on its end, where the next piece goes.
+    buildTime += dt;
+    const tail = buildTime < 1.8 ? 0 : course.samples.length - 18 * data.perCell;
+    placeBuildCamera(camera, course.samples, build.extraPoints(), dt, tail);
     setBuildLook(true);
   }
 
@@ -625,7 +673,11 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
       r.offscreen = onScreen(r.position) ? 0 : r.offscreen + dt;
       if (r.offscreen > OFFSCREEN_GRACE) knockOut(r, 'off screen');
     }
-    if (post) post.danger = THREE.MathUtils.damp(post.danger, danger, 8, dt);
+    if (post) {
+      post.danger = THREE.MathUtils.damp(post.danger, danger, 8, dt);
+      const boosting = humans.some((h) => h.boost > 0 && !h.out && h.sink <= 0);
+      post.speed = THREE.MathUtils.damp(post.speed, boosting ? 1 : 0, 6, dt);
+    }
     // The round is decided: let the moment play out (slow motion, confetti) for a beat, then the scores.
     if (racing && ending < 0 && rules.isOver(racers, raceTime)) {
       ending = 1.7;

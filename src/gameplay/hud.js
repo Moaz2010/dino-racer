@@ -84,6 +84,7 @@ export function createHud(handlers) {
     <div class="g-center" data-k="center"></div>
     <div class="g-count" data-k="count"></div>
     <div class="g-banners" data-k="banners"></div>
+    <div class="g-cursor" data-k="cursor" hidden></div>
 
     <div class="g-screen g-lobby" data-screen="lobby">
       <header class="g-lobbyhead">
@@ -214,6 +215,7 @@ export function createHud(handlers) {
   return {
     showScreen(name) {
       for (const [k, el] of Object.entries(screens)) el.hidden = k !== name;
+      root.classList.toggle('g-scoring', name === 'scores');
       race.hidden = name === 'lobby' || name === 'final';
       $('tags').hidden = name === 'lobby' || name === 'final';
       root.classList.toggle('g-inlobby', name === 'lobby');
@@ -277,11 +279,11 @@ export function createHud(handlers) {
       const key = `${b.mode}|${b.turn}|${b.highlight}|${color}`;
       if ($('cards').dataset.key === key) return;
       $('cards').dataset.key = key;
-      $('cards').innerHTML = b.mode === 'place'
-        ? ''
-        : b.hand
+      const shown = b.mode === 'place' ? [b.hand[b.highlight]] : b.hand; // placing: keep the chosen card in view
+      $('cards').classList.toggle('solo', b.mode === 'place');
+      $('cards').innerHTML = shown
           .map(
-            (c, i) => `<div class="g-cardp ${c.kind} ${i === b.highlight ? 'hi' : ''}" style="--c:${color}">
+            (c, i) => `<div class="g-cardp ${c.kind} ${i === b.highlight || b.mode === 'place' ? 'hi' : ''}" style="--c:${color}">
               ${c.kind === 'piece' ? pieceSvg(c.id, i === b.highlight ? color : '#f6ead2') : hazardSvg(c.id)}
               <div class="g-cardtext"><div class="g-cardkind">${c.kind === 'piece' ? 'Road piece' : 'Hazard'}</div>
               <div class="g-cardname">${esc(c.name)}</div><div class="g-cardsub">${esc(c.text)}</div>
@@ -312,7 +314,7 @@ export function createHud(handlers) {
       pops.push({ el, pos: pos.clone(), age: 0 });
     },
     /** Every frame: name tags over the dinos, pops, race panels. */
-    update(dt, { camera, racers, round, info, humans }) {
+    update(dt, { camera, racers, round, info, humans, tags: tagsOn = true }) {
       const placed = []; // tags already placed this frame: stack a tag above any it would cover
       for (const r of racers) {
         let t = tags.get(r);
@@ -322,7 +324,7 @@ export function createHud(handlers) {
           $('tags').appendChild(t);
           tags.set(r, t);
         }
-        const show = !r.out && r.sink <= 0 && r.dino.root.parent;
+        const show = tagsOn && !r.out && r.sink <= 0 && r.dino.root.parent;
         const p = project(r.position, camera, 4.2);
         t.hidden = !show || !p.front;
         if (show) {
@@ -356,6 +358,15 @@ export function createHud(handlers) {
       panelTimer -= dt;
       if (panelTimer > 0) return;
       panelTimer = 0.1; // rebuild the panels 10 times a second, not every frame
+      // Fade the player panels when a dino runs underneath them.
+      const pl = $('players');
+      const rect = pl.firstElementChild ? [...pl.children].map((c) => c.getBoundingClientRect()) : [];
+      const under = racers.some((r) => {
+        if (r.out || r.sink > 0) return false;
+        const q = project(r.position, camera, 1);
+        return rect.some((b) => q.x > b.left - 30 && q.x < b.right + 30 && q.y > b.top - 40 && q.y < b.bottom + 20);
+      });
+      pl.classList.toggle('under', under);
       $('round').textContent = String(round);
       $('roundInfo').innerHTML = info;
       $('board').innerHTML = racers
@@ -376,6 +387,21 @@ export function createHud(handlers) {
             <span class="g-shove ${cd > 0 ? '' : 'ready'}" style="--p:${(1 - cd) * 100}%">shove</span></div>`;
         })
         .join('');
+    },
+    /** Label that follows the hazard cursor in the build view (pos = null hides it). */
+    cursor(pos, text = '', ok = true, color = '#fff', camera = null) {
+      const el = $('cursor');
+      el.hidden = !pos;
+      if (!pos) return;
+      const p = project(pos, camera, 6);
+      el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+      el.style.setProperty('--c', color);
+      el.classList.toggle('bad', !ok);
+      const html = `${esc(text)}<small>${ok ? 'drop it here' : 'not here'}</small>`;
+      if (el.dataset.html !== html) {
+        el.dataset.html = html;
+        el.innerHTML = html;
+      }
     },
     /** Remove name tags (new match with new racers). */
     clearTags() {

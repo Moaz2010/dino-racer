@@ -61,7 +61,7 @@ export function createChaseCamera(camera, getTarget) {
 // The leader sits a little above the middle, which leaves about 27 m of road behind it on screen: that is the
 // room the pack has before it drops off the bottom edge and is out (match.js warns with a red edge glow first).
 // Play-test change (17 Dec): the old 66 m top-down camera made the dinos specks; this one is about 2.5x closer.
-export const leaderCameraTuning = { height: 42, back: 23, behind: 6, pack: 18, lead: 0.2, follow: 4.5, turnLag: 1.6, fov: 45 };
+export const leaderCameraTuning = { height: 37, back: 20, behind: 6, pack: 18, lead: 0.2, follow: 4.5, turnLag: 1.6, fov: 45 };
 
 const focusTmp = new THREE.Vector3();
 const shakeTmp = new THREE.Vector3();
@@ -87,7 +87,7 @@ export function createLeaderCamera(camera, getFocus) {
     const want = focusTmp.copy(f.point).addScaledVector(f.velocity, T.lead);
     // When the leader breaks away, the camera eases back towards the pack (up to `pack` m) so the chasers
     // get a fair look before they drop off; the leader still stays in the top part of the screen.
-    extra = snap ? 0 : THREE.MathUtils.damp(extra, f.extraBehind || 0, 2, dt);
+    extra = snap ? f.extraBehind || 0 : THREE.MathUtils.damp(extra, f.extraBehind || 0, 2, dt);
     want.x -= fx * (T.behind + extra);
     want.z -= fz * (T.behind + extra);
     want.y = 0;
@@ -129,9 +129,9 @@ const box = new THREE.Box3();
 const buildWant = new THREE.Vector3();
 const buildLook = new THREE.Vector3();
 const buildLookNow = new THREE.Vector3();
-export function placeBuildCamera(camera, samples, extra = [], dt = 0) {
+export function placeBuildCamera(camera, samples, extra = [], dt = 0, from = 0) {
   box.makeEmpty();
-  for (let i = 0; i < samples.length; i += 2) box.expandByPoint(samples[i].pos);
+  for (let i = Math.max(0, from); i < samples.length; i += 2) box.expandByPoint(samples[i].pos);
   for (const p of extra) box.expandByPoint(p);
   box.expandByScalar(10);
   const cx = (box.min.x + box.max.x) / 2;
@@ -143,7 +143,7 @@ export function placeBuildCamera(camera, samples, extra = [], dt = 0) {
   const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
   // The card panel covers about the bottom 26% of the screen: frame the course in the top 74%.
   const usable = 0.7;
-  const height = Math.max(60, (d / 2) / (Math.tan(vHalf) * usable), (w / 2) / Math.tan(hHalf) / 0.92);
+  const height = Math.max(70, (d / 2) / (Math.tan(vHalf) * usable), (w / 2) / Math.tan(hHalf) / 0.92);
   buildLook.set(cx, 0, cz + (d / 2) * 0.32); // shift the view down so the course sits above the panel
   buildWant.set(cx, height, cz + height * 0.12 + (d / 2) * 0.32);
   if (dt > 0) {

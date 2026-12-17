@@ -8,6 +8,37 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   physics, shadows, lava ShaderMaterial, `.glb` auto swap). `npm run build` passes; tested in Chromium at 60 fps.
 * Gameplay since then: see C below. Not done yet: real models, skybox, particles, bloom, mini-map, real sounds.
 
+## Game feel and visuals pass (Fri 18, Claude for Moaz, after his play-test)
+Moaz played the live build and found it bad: specks for dinos, noisy lava, a black hole on the track, a skewed
+build camera, 10 s rounds, debug panels on screen, no feedback. What changed, by folder (please pull before you work):
+* **For Adham (B), `src/world/`:** `lava.js` fragment shader rewritten (Voronoi basalt crust that drifts, glowing
+  cracks that widen in slowly moving hot spots, `uGlow` uniform; the API is unchanged). `course.js`: new flagstone
+  texture (`getStoneTexture` is now exported, the build ghost uses it), the path is a group of a top surface and rock
+  walls that glow orange where they meet the lava, START and FINISH gates, the lava floor is 320 m wider than the
+  course (the build camera never sees its edge), `reset()` tries up to 30 random tracks so long start tracks fit.
+  `lighting.js`: volcano dusk (dark haze + fog, violet sky / lava-orange hemisphere, warm sun, cool rim light).
+  `obstacles.js`: the tar pit was a pure black disc that read as a hole: now a glossy purple-black pool with a brown
+  rim and swelling bubbles; the geyser vent glows hot (blooms) and gets a pulsing warning ring before it erupts.
+* **For Youssef (A), `src/dinos/`:** only `dinoTuning.displayScale` 1.2 -> 1.7 (collision radius unchanged).
+  Gameplay now calls `createDino(type, { color })` (your ring), `setAnimation('shove' | 'stunned' | 'sink')`,
+  `bump()`, `setGhost()` and `playAttack(item)`. Gameplay adds a player-colour outline (an inverted hull of your
+  skinned meshes, made in `match.js`), so P1 is red even on the blue Raptor; tell me if it fights your materials.
+* **Shared:** `src/core/renderer.js` renders through a post chain (half-res bloom, then one output pass with
+  vignette, a red danger glow on the screen edges, flashes and speed lines; `?nopost` turns it off) and lowers its
+  own resolution, then drops bloom, if a laptop cannot hold about 55 fps. `debug.js`: the fps box and the Tuning
+  panel only show with `?debug` in the URL. `index.html` loads Lilita One + Nunito. `main.js`: start track is
+  8 straight + 16 random pieces (about 45 cells).
+* **Gameplay (C):** race camera tilted about 60 degrees and 2.5x closer (`camera.js`), leans back towards a
+  stretched pack, looks up the road during the countdown; build view = whole course for 1.8 s, then the end of the
+  course; ghost piece = see-through real stones in the builder's colour with glowing edges and chevrons, drops into
+  place with a flash; hazard placement shows the real obstacle at the cursor plus a label. Particles (`effects.js`:
+  dust, sparks, lava splash, OUT burst, confetti, shockwave rings, embers), camera shake and FOV punch, slow motion
+  on the winning finish, a 1.7 s end-of-round beat, synthesized sounds for every event (`sound.js`, Web Audio, no
+  files), new HUD and 3D lobby (`hud.js`, `hud.css`), knockout banners, edge warning on name tags.
+* **Rule and number changes (play-test, all noted in code):** top speed 43 -> 30 m/s (accel and brake x0.7),
+  AI corner speeds 25/13; off-screen grace 0.15 -> 0.4 s and 6% past the edge; weapon hit spin 1.0 -> 0.7 s and
+  speed x0.5 (was x0.3); no weapons in the first 3.5 s. Measured rounds: about 20 to 35 s (was about 10 s).
+
 ## A: Youssef (dinos and animation)
 * Done: tasks 1 to 10 of my guide. `DINO_TYPES` has the species table (stats, twist, file) for Raptor,
   Triceratops, Pteranodon, T-Rex (+ Stegosaurus, still in gameplay's list). 5 rigged `.glb` dinos with all 9 clips
@@ -69,9 +100,9 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   * **Weapons on by default** (item boxes from `course.itemBoxes`, own button: K1 E, K2 Right Ctrl, K3 O,
     K4 Numpad 9, pad Y/LB): Egg Bomb, Tail Swipe, Roar Wave, Speed Meteor; weapon hit = 1 s spin + 1.2 s blink.
     T in the lobby turns items off for a clean race.
-  * **Shared camera:** near top-down, 66 m above and 6 m behind the leader, fov 55, looks 0.08 s ahead of its
-    velocity, screen up = down the road. At 720 p that is about 10 px per metre, the spec's 120 px per cell; you see
-    about 35 m behind the leader.
+  * **Shared camera:** since Fri 18: 37 m up, 20 m behind, tilted, fov 45, aimed 6 m behind the leader (up to 18 m
+    more when the pack stretches); about 27 m of road behind the leader on screen. Off screen (6% past the bottom or
+    a side edge) for 0.4 s = out; the bottom edge glows red and name tags pulse before that.
   * **Controls:** K1 WASD + Q shove + E weapon + Left Shift drift; K2 arrows + Right Shift + Right Ctrl; K3 IJKL + U + O;
     K4 Numpad 8456 + 7 + 9; gamepads: stick/D-pad steer, A/RT go, B/LT brake, X/RB shove, Y/LB weapon, Start
     starts. Esc pause, M mute.

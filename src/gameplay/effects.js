@@ -192,13 +192,13 @@ export function createFx(scene) {
       fx.shockwave(pos, color, 9, 0.5);
       fx.shockwave(pos, 0xffffff, 6, 0.3);
     },
-    confetti(pos, colors, count = 90) {
+    confetti(pos, colors, count = 90, size = 0.9) {
       for (let i = 0; i < count; i++) {
         C.set(colors[i % colors.length]);
         const a = Math.random() * Math.PI * 2;
         const s = 3 + Math.random() * 9;
         soft.emit(pos.x + rnd(3), pos.y + 1, pos.z + rnd(3), Math.cos(a) * s, 10 + Math.random() * 12, Math.sin(a) * s, {
-          life: 1.6 + Math.random() * 1.2, drag: 1.6, grav: 9, size: 0.9, sizeEnd: 0.7, color: C, alpha: 1, ground: true,
+          life: 1.6 + Math.random() * 1.2, drag: 1.6, grav: 9, size, sizeEnd: size * 0.8, color: C, alpha: 1, ground: true,
         });
       }
     },

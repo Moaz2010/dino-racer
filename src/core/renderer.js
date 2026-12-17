@@ -13,7 +13,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 // Grade, vignette, danger glow and flash, done inside the OutputPass (one full-screen pass less than a
 // separate ShaderPass: this matters on laptop GPUs).
 const GRADE_UNIFORMS = `
-  uniform float uVignette, uDanger, uFlash, uTime;
+  uniform float uVignette, uDanger, uFlash, uTime, uSpeed;
   uniform vec3 uDangerColor, uFlashColor;
 `;
 const GRADE_CODE = `
@@ -25,6 +25,16 @@ const GRADE_CODE = `
     float pulse = 0.75 + 0.25 * sin(uTime * 14.0);
     gl_FragColor.rgb += uDangerColor * edge * uDanger * pulse * 1.6;
     gl_FragColor.rgb += uFlashColor * uFlash * (0.12 + 0.9 * vig); // a flash that mostly lights the edges
+    // Speed lines while a player boosts: thin streaks racing out from the centre near the screen edges.
+    if (uSpeed > 0.01) {
+      float ang = atan(d.y, d.x);
+      float lane = floor(ang * 38.0);
+      float rnd = fract(sin(lane * 91.7) * 43758.5453);
+      float r = length(d * vec2(1.6, 1.0));
+      float run = fract(r * 1.6 - uTime * (2.2 + rnd * 2.0) + rnd * 9.0);
+      float streak = smoothstep(0.32, 0.75, r) * step(0.72, rnd) * smoothstep(0.0, 0.05, run) * (1.0 - smoothstep(0.1, 0.4, run));
+      gl_FragColor.rgb += vec3(1.0, 0.92, 0.8) * streak * uSpeed * 0.35;
+    }
   }
 `;
 
@@ -44,7 +54,7 @@ export function createRenderer(container) {
 
   const usePost = !new URLSearchParams(location.search).has('nopost');
   let composer = null;
-  const post = { danger: 0, flash: 0, flashColor: new THREE.Color(1, 1, 1), bloom: null };
+  const post = { danger: 0, flash: 0, speed: 0, flashColor: new THREE.Color(1, 1, 1), bloom: null };
   if (usePost) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -63,6 +73,7 @@ export function createRenderer(container) {
       uFlash: { value: 0 }, // 0..1: a flash (GO!, finish, OUT!)
       uFlashColor: { value: post.flashColor },
       uTime: { value: 0 },
+      uSpeed: { value: 0 }, // 0..1: speed lines (post.speed)
     });
     m.fragmentShader = m.fragmentShader
       .replace('varying vec2 vUv;', 'varying vec2 vUv;' + GRADE_UNIFORMS)
@@ -109,6 +120,7 @@ export function createRenderer(container) {
       u.uDanger.value = post.danger;
       u.uFlash.value = post.flash;
       u.uTime.value = time;
+      u.uSpeed.value = post.speed;
       composer.render();
     } else renderer.render(scene, camera);
   }
