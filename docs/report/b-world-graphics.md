@@ -6,6 +6,9 @@ Three.js 0.185). All world art is made by code, so every texture and model in th
 
 ![The lava world from above](img/b1_course_wide.jpg)
 
+**Clip (10 s):** `clip/b_lava_world.mp4`, a fly-over of the lava world: moving lava, embers, bloom, and the
+boost pad, tar, an erupting geyser, the bumper and the log.
+
 ## 1. What I built
 
 | Feature | File | In short |

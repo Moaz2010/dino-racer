@@ -58,7 +58,8 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   HLSL; not yet run in Unreal (steps, look settings and a no-code fallback in the port plan, section 5b).
 * Done: my report part, `docs/report/b-world-graphics.md` (with screenshots in `docs/report/img/`).
 * Next: the other port steps in docs/handoff/2026-12-17-world-to-unreal.md (data tables script, track builder
-  steps), and a 10 s clip of the lava world.
+  steps).
+* Done: 10 s clip of the lava world, `docs/report/clip/b_lava_world.mp4`.
 * Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
   `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).
 
