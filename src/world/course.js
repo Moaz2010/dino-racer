@@ -363,7 +363,7 @@ let stoneTexture = null;
  * Canvas texture: big warm sandstone flagstones (4 across the path) with thin dark joints, a soft bevel on
  * every stone and a dark basalt kerb along both edges, so the path reads clearly against the lava. Made once.
  */
-function getStoneTexture() {
+export function getStoneTexture() {
   if (stoneTexture) return stoneTexture;
   const S = 512;
   const c = document.createElement('canvas');
@@ -583,10 +583,18 @@ function buildGate(s, text, color) {
   g.fillText(text, 256, 33);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 1.8, 1.4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-  banner.position.y = h - 0.6;
-  banner.rotation.x = -0.5; // tilted towards the high race camera so it reads from above
-  gate.add(banner);
+  // Two one-sided faces back to back, so the word reads the right way round from both sides.
+  const bannerGeo = new THREE.PlaneGeometry(HALF * 2 + 1.8, 1.4);
+  const bannerMat = new THREE.MeshBasicMaterial({ map: tex });
+  for (const turn of [0, Math.PI]) {
+    const face = new THREE.Group();
+    face.rotation.y = turn;
+    const banner = new THREE.Mesh(bannerGeo, bannerMat);
+    banner.position.y = h - 0.6;
+    banner.rotation.x = -0.5; // tilted towards the high race camera so it reads from above
+    face.add(banner);
+    gate.add(face);
+  }
   gate.position.copy(s.pos);
   gate.rotation.y = s.heading;
   return gate;
@@ -619,7 +627,7 @@ function buildCellLines(cells) {
 function buildLavaFloor(group, samples) {
   const box = new THREE.Box3();
   samples.forEach((s) => box.expandByPoint(s.pos));
-  box.expandByScalar(120);
+  box.expandByScalar(320); // big enough that the high build camera never sees past the edge
   const sizeX = box.max.x - box.min.x;
   const sizeZ = box.max.z - box.min.z;
   const centre = new THREE.Vector3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2);
