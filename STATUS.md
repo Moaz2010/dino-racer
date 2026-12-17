@@ -9,11 +9,14 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Gameplay since then: see C below. Not done yet: real models, skybox, particles, bloom, mini-map, real sounds.
 
 ## A: Youssef (dinos and animation)
-* Done: placeholder boxes in `src/dinos/dino.js` with the 4 file names wired up.
-* Next (see `docs/agents/dinos-youssef.md`): species table in `DINO_TYPES` (Raptor, Triceratops, Pteranodon,
-  T-Rex: speed, mass, twist), player colours and big name tags, then `dino_trex.glb` with clips idle, run, shove,
-  attack, hit, stunned, sink, knockout, win; ghost state; egg, meteor and item box models with attack motions.
-* Blocked: none.
+* Done: tasks 1 to 10 of my guide. `DINO_TYPES` has the species table (stats, twist, file) for Raptor,
+  Triceratops, Pteranodon, T-Rex (+ Stegosaurus, still in gameplay's list). 5 rigged `.glb` dinos with all 9 clips
+  (idle, run, shove, attack, hit, stunned, sink, knockout, win) + `attack_egg/swipe/roar/meteor` + Pteranodon
+  `glide`; accent material takes the player colour. `createDino(type, { color, name })` adds ring, name tag,
+  `playAttack`, `setGhost`, `bump`, `setGlide` and an "OUT!" pop; old calls work unchanged (tested: 5 autopilot
+  rounds, 0 errors). Egg, meteor, item box models. Checked from the 66 m race camera (`preview.html?view=top`).
+* Next: Moaz switches gameplay to the new calls (list in `src/dinos/README.md`); style pass with Adham's colours.
+* Blocked: none (waiting on Moaz only to see the new states in a real match).
 
 ## B: Adham (world and graphics)
 * Done: grid course, tasks 1 to 8 of my guide (`src/world/course.js`, `pieces.js`). `CELL = 12` m; stone path
