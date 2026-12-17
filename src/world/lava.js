@@ -50,9 +50,12 @@ const fragmentShader = /* glsl */ `
 
 /**
  * width runs along `direction` (a flat unit vector), depth across it.
+ * `scene` can be the scene or any group (course.js passes its own group so a rebuild removes the lava too).
+ * light: false skips the orange point light (each extra light makes every material slower, so the course
+ * uses one light at most).
  * Returns { mesh, material, update(dt, time), contains(worldPos) }.
  */
-export function createLava(scene, { width = 30, depth = 6, position = new THREE.Vector3(), direction = new THREE.Vector3(1, 0, 0) } = {}) {
+export function createLava(scene, { width = 30, depth = 6, position = new THREE.Vector3(), direction = new THREE.Vector3(1, 0, 0), light: withLight = true } = {}) {
   const material = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -75,9 +78,11 @@ export function createLava(scene, { width = 30, depth = 6, position = new THREE.
   holder.updateMatrixWorld(true);
 
   // Lava glows: a warm light above it.
-  const light = new THREE.PointLight(0xff6a00, 30, 30, 1.5);
-  light.position.copy(position).setY(3);
-  scene.add(light);
+  if (withLight) {
+    const light = new THREE.PointLight(0xff6a00, 30, 30, 1.5);
+    light.position.copy(position).setY(3);
+    scene.add(light);
+  }
 
   const inverse = new THREE.Matrix4();
   const local = new THREE.Vector3();

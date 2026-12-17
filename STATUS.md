@@ -14,9 +14,16 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
 * Blocked: none.
 
 ## B: Adham (world and graphics)
-* Done: grey-box track (`src/world/track.js`), sun + shadows (`lighting.js`), sample lava shader (`lava.js`).
-* Next: track shape (jungle, volcano pass, canyon jump), skybox, lava texture and glow, particles.
-* Blocked: none.
+* Done: round-based course builder. 9 road pieces in 3 zones (`src/world/pieces.js`) that snap together into one
+  point-to-point course (`course.js`), with a checkpoint gate at the end of every piece and a checkered finish.
+  8 obstacles (`obstacles.js`): rolling boulder, swinging log, stomper foot, steam geyser, tar pit, boost pad
+  (custom shader), bone wall, lava strips. Jump ramp with a canyon gap. Preview page: `/world-preview.html`.
+* Next: skybox, lava glow and bloom, particles, textures with normal maps on the road.
+* Blocked (needs Moaz, C): the game switches from "3 laps" to rounds (team to agree). Gameplay side: piece-pick
+  screen each round, use `createCourse(scene, picks)` and `course.rebuild(picks)` instead of `createTrack`,
+  give points per `course.checkpoints` passed (first to 5000 wins), apply `course.hazardsAt(pos)` effects
+  (knock, wall, slow, lava, launch, boost) and `course.heightAt(i)` for ramps and the jump gap. The course is
+  open (`course.closed = false`), so `% n` index wrapping in ai.js and laps.js must become a clamp.
 
 ## C: Moaz (gameplay)
 * Done: driving, chase camera, AI path following, laps and positions, Egg Bomb, HUD (`src/gameplay/`).

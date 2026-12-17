@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dino Racer: world preview (B)</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+      #app { position: fixed; inset: 0; }
+      #panel {
+        position: fixed; left: 12px; top: 12px; width: 300px; max-height: calc(100% - 24px); overflow: auto;
+        background: rgba(20, 16, 12, 0.85); color: #f3ead8; border-radius: 10px; padding: 12px 14px; font-size: 13px;
+      }
+      #panel h1 { font-size: 16px; margin: 0 0 6px; }
+      #panel h2 { font-size: 13px; margin: 12px 0 6px; color: #ffb35a; }
+      #pieces { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      button {
+        background: #3a2e24; color: #f3ead8; border: 1px solid #6b5640; border-radius: 6px; padding: 6px; cursor: pointer;
+        font-size: 12px; text-align: left;
+      }
+      button:hover { background: #4f3f30; }
+      button small { display: block; opacity: 0.7; }
+      .jungle { border-left: 4px solid #4f8a3c; }
+      .volcano { border-left: 4px solid #ff7a1a; }
+      .canyon { border-left: 4px solid #c28a5c; }
+      #row { display: flex; gap: 6px; flex-wrap: wrap; }
+      #log { white-space: pre-line; opacity: 0.9; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="panel">
+      <h1>World preview (B)</h1>
+      <div id="round"></div>
+      <h2>Pick your piece</h2>
+      <div id="pieces"></div>
+      <h2>Tools</h2>
+      <div id="row">
+        <button id="random">Random round</button>
+        <button id="reset">Reset course</button>
+        <button id="drive">Drive test ball</button>
+      </div>
+      <h2>Course</h2>
+      <div id="log"></div>
+    </div>
+    <script type="module" src="/src/world/preview.js"></script>
+  </body>
+</html>
