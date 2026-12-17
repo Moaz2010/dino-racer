@@ -57,8 +57,12 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   `unreal/Scripts/b_create_lava_material.py` (builds M_Lava, MI_Lava and a test floor). HLSL compiles as plain
   HLSL; not yet run in Unreal (steps, look settings and a no-code fallback in the port plan, section 5b).
 * Done: my report part, `docs/report/b-world-graphics.md` (with screenshots in `docs/report/img/`).
-* Next: the other port steps in docs/handoff/2026-12-17-world-to-unreal.md (data tables script, track builder
-  steps).
+* Done: Unreal port steps 1 and 2 (scripts, not yet run in Unreal): `unreal/Scripts/b_create_world_data.py`
+  fills DT_World, DT_Pieces, DT_Hazards from new row files `unreal/Data/DT_*.json` (the 3 row structs are made by
+  hand, list in the port plan section 2); `unreal/Scripts/b_import_world_art.py` imports the 4 cells and stone
+  textures, builds M_Stone and M_Checker, sets the collision and checks size and direction. The finish cell now
+  exports as one mesh with two material slots.
+* Next: port step 3, BP_TrackBuilder node-by-node steps (from course.js).
 * Done: 10 s clip of the lava world, `docs/report/clip/b_lava_world.mp4`.
 * Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
   `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).

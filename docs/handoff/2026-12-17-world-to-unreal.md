@@ -24,9 +24,9 @@ anything should look or behave.
 
 Left stays left and right stays right after the conversion; the lane offsets below keep their signs (+ = right).
 
-## 2. The numbers (one Data Asset and two Data Tables, filled by Python)
+## 2. The numbers (three Data Tables, filled by Python)
 
-**DA_World:** Cell 1200, PathHalfWidth 528 (44% of a cell; on-track limit = drawn path edge), PathTopZ 0,
+**DT_World** (one row, `Default`; a Data Table instead of a Data Asset, so Python can fill it): Cell 1200, PathHalfWidth 528 (44% of a cell; on-track limit = drawn path edge), PathTopZ 0,
 LavaZ -90, RacerRadius 120, NoHazardCells 2 (first cells), StartStraightCells 8, StartRandomPieces 2.
 
 **DT_Pieces** (row = piece id; `Moves` is a string of F, L, R; one cell per letter; a finish cell `F` is always
@@ -57,6 +57,37 @@ Never on the first 2 cells, the finish cell, or a hazard cell.
 
 Default lanes alternate side by cell: `lane x (cell is odd ? -1 : 1)`. With these lanes every solid hazard and the
 geyser leave a free line (tested on 20 random tracks on the web).
+
+### Row structs (make these by hand, then run the script)
+
+Python cannot add members to a Blueprint struct, so make these three in `/Game/World/Data` (right click >
+Blueprint > Structure). Names must match exactly (they are the JSON keys). Float = "Float" (or "Real" in UE 5.1+).
+
+| S_World | Type | | S_PieceRow | Type | | S_HazardRow | Type |
+|---|---|---|---|---|---|---|---|
+| Cell | Float | | DisplayName | String | | Effect | String |
+| PathHalfWidth | Float | | Moves | String | | Radius | Float |
+| PathTopZ | Float | | InHand | Boolean | | DefaultLane | Float |
+| LavaZ | Float | | ItemCell | Integer (-1 = none) | | LaneAlternates | Boolean |
+| RacerRadius | Float | | ItemCount | Integer | | Factor | Float |
+| NoHazardCells | Integer | | | | | Duration | Float |
+| StartStraightCells | Integer | | | | | Force | Float |
+| StartRandomPieces | Integer | | | | | CapsuleRadius | Float |
+| ItemLanes2 | Float array | | | | | CapsuleHalfLength | Float |
+| ItemLanes3 | Float array | | | | | TiltDegrees | Float |
+| ItemBoxZ | Float | | | | | SquashTime | Float |
+| | | | | | | Period | Float |
+| | | | | | | Warn | Float |
+| | | | | | | On | Float |
+| | | | | | | OffsetPerCell | Float |
+
+The row name is the piece id (`straight`, `left`, ...) or the hazard type (`tar`, ...). Then Tools > Execute Python
+Script > `unreal/Scripts/b_create_world_data.py`. Expected: DT_World 1 row, DT_Pieces 7, DT_Hazards 5. If a table
+stays empty, the Output Log names the member it could not match. **No-script way:** drag a `DT_*.json` file into
+the Content Browser and pick its row struct.
+
+`S_Cell` (the track builder's own cell struct in section 3) is not a table row; make it when building
+BP_TrackBuilder.
 
 ## 3. Blueprints (small graphs; most logic is built-in nodes)
 
@@ -116,7 +147,15 @@ Made by `src/world/exportUnreal.js` from the web path generator, so the shape ma
 | `public/assets/textures/T_Stone_Normal_DX.png` | 512 px normal map, **already DirectX style** (green flipped): import as a normal map, no flip needed |
 | `public/assets/textures/T_Stone_Roughness.png` | 512 px, import with sRGB off |
 | `public/assets/textures/T_Checker.png` | finish plate |
-| `unreal/Data/world_b.json` | every number for DA_World, DT_Pieces, DT_Hazards (cm) |
+| `unreal/Data/world_b.json` | every number, easy to read (cm) |
+| `unreal/Data/DT_World.json`, `DT_Pieces.json`, `DT_Hazards.json` | the same numbers as Data Table rows, for `b_create_world_data.py` |
+
+**Import script:** Tools > Execute Python Script > `unreal/Scripts/b_import_world_art.py`. It imports the four
+cells (`SM_Cell_Straight`, `_TurnLeft`, `_TurnRight`, `_Finish`, one mesh each; the finish has two material slots)
+and the four textures, builds `M_Stone` and `M_Checker`, sets complex-as-simple collision, and prints a size and
+direction check. If it says the straight cell runs along Y, give BP_TrackBuilder a variable `MeshYawOffset` = 90
+and add it to every instance yaw. The custom trace channel `Track` is made by hand (Project Settings > Collision >
+New Trace Channel, default Ignore) and set to Block on the cell meshes.
 
 The `.glb` files carry no images (a few KB each); build `M_Stone` from the PNGs. Each cell's texture runs once along
 it (v = 0 to 1), so cells tile without seams in any order (checked by tiling the exported files in the web
@@ -169,8 +208,8 @@ whichever holds about 60 fps.
 
 | # | Step | Claude (editor Python or web export) | Person in the editor |
 |---|---|---|---|
-| 1 | Data: DA_World, DT_Pieces, DT_Hazards, struct S_Cell | writes the Python that creates and fills them from `unreal/Data/world_b.json` | runs it, checks the tables |
-| 2 | Art: cell meshes, stone textures (done on the web side, section 4) | Python import of the files | checks one straight cell runs along +X |
+| 1 | Data: DT_World, DT_Pieces, DT_Hazards | done: `b_create_world_data.py` + row JSON (section 2) | makes the 3 row structs, runs the script, checks the rows |
+| 2 | Art: cell meshes, stone textures, M_Stone | done: `b_import_world_art.py` (section 4) | runs it, reads the size check in the Output Log, checks the left turn by eye |
 | 3 | BP_TrackBuilder: start track, AddPiece, CanPlace, Rebuild, spline | numbered node-by-node steps from `course.js` | builds the graph, screenshots |
 | 4 | OnTrack trace and ProgressAt spline | steps | builds, tests with a dino |
 | 5 | M_Lava (Custom node HLSL) and lava floor | done: `.hlsl` + Python script (5b) | runs the script, checks the look and the Stats panel |

@@ -1,0 +1,58 @@
+[
+  {
+    "Name": "straight",
+    "DisplayName": "Stone Run",
+    "Moves": "FF",
+    "InHand": true,
+    "ItemCell": 1,
+    "ItemCount": 3
+  },
+  {
+    "Name": "long",
+    "DisplayName": "Long Causeway",
+    "Moves": "FFF",
+    "InHand": true,
+    "ItemCell": 1,
+    "ItemCount": 3
+  },
+  {
+    "Name": "left",
+    "DisplayName": "Left Hook",
+    "Moves": "LF",
+    "InHand": true,
+    "ItemCell": 1,
+    "ItemCount": 2
+  },
+  {
+    "Name": "right",
+    "DisplayName": "Right Hook",
+    "Moves": "RF",
+    "InHand": true,
+    "ItemCell": 1,
+    "ItemCount": 2
+  },
+  {
+    "Name": "sLeft",
+    "DisplayName": "Snake Left",
+    "Moves": "LR",
+    "InHand": true,
+    "ItemCell": -1,
+    "ItemCount": 0
+  },
+  {
+    "Name": "sRight",
+    "DisplayName": "Snake Right",
+    "Moves": "RL",
+    "InHand": true,
+    "ItemCell": -1,
+    "ItemCount": 0
+  },
+  {
+    "Name": "start",
+    "DisplayName": "Start",
+    "Moves": "FFFFFFFF",
+    "InHand": false,
+    "ItemCell": 5,
+    "ItemCount": 3
+  }
+]

@@ -5,17 +5,20 @@
 //   public/assets/models/track_cell_straight.glb    one 12 x 12 m cell, entered from +Z, driven towards -Z
 //   public/assets/models/track_cell_turn_left.glb   same, turning left (exits towards -X)
 //   public/assets/models/track_cell_turn_right.glb  same, turning right (exits towards +X)
-//   public/assets/models/track_cell_finish.glb      straight cell + checkered plate (two objects, one material each)
+//   public/assets/models/track_cell_finish.glb      straight cell + checkered plate (one mesh, two material slots)
 //   public/assets/textures/T_Stone_BaseColor.png    path textures (512 px, from stoneTextures.js)
 //   public/assets/textures/T_Stone_Normal_DX.png    normal map, DirectX style (green flipped) for Unreal
 //   public/assets/textures/T_Stone_Roughness.png
 //   public/assets/textures/T_Checker.png            finish plate
-//   unreal/Data/world_b.json                        every number for DA_World, DT_Pieces, DT_Hazards
+//   unreal/Data/world_b.json                        every number, readable (cm)
+//   unreal/Data/DT_World.json, DT_Pieces.json, DT_Hazards.json   the same numbers as Data Table rows (flat, for
+//                                                   unreal/Scripts/b_create_world_data.py or a manual JSON import)
 //
 // The .glb files hold geometry, UVs and a named plain material (M_Stone, M_Checker) but no images, so they stay
 // small; Unreal builds M_Stone from the PNGs. Each cell's texture runs v = 0..1 along it, so cells tile seamlessly.
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CELL, ON_TRACK, PATH, cellCentreLine } from './course.js';
 import { PIECES, START_PIECE } from './pieces.js';
 import { HAZARDS, GEYSER, RACER_RADIUS } from './hazards.js';
@@ -35,17 +38,15 @@ export async function exportForUnreal() {
   }
 
   // Finish: the straight cell plus a checkered plate just above the path.
-  const finish = new THREE.Group();
-  finish.name = 'track_cell_finish';
-  const road = new THREE.Mesh(cellGeometry('F'), stone);
-  road.name = 'track_cell_finish_path';
+  // One mesh with two material slots, so Unreal imports one static mesh (not two).
   const plateGeo = new THREE.PlaneGeometry(PATH.HALF * 2 - 0.6, CELL - 0.4);
   plateGeo.rotateX(-Math.PI / 2);
   plateGeo.translate(0, PATH.PATH_Y + 0.02, 0);
   plateGeo.attributes.uv.array.forEach((v, i, a) => (a[i] = v * 4)); // 4 x 4 repeats of the 8 x 8 checker
-  const plate = new THREE.Mesh(plateGeo, checker);
-  plate.name = 'track_cell_finish_plate';
-  finish.add(road, plate);
+  const roadGeo = cellGeometry('F');
+  const finishGeo = mergeGeometries([roadGeo.index ? roadGeo.toNonIndexed() : roadGeo, plateGeo.toNonIndexed()], true);
+  const finish = new THREE.Mesh(finishGeo, [stone, checker]);
+  finish.name = 'track_cell_finish';
   files['public/assets/models/track_cell_finish.glb'] = await toGlb(finish);
 
   // Textures.
@@ -55,7 +56,9 @@ export async function exportForUnreal() {
   files['public/assets/textures/T_Stone_Roughness.png'] = await canvasPng(t.roughnessMap.image);
   files['public/assets/textures/T_Checker.png'] = await canvasPng(checkerCanvas());
 
-  files['unreal/Data/world_b.json'] = JSON.stringify(worldData(), null, 2) + '\n';
+  const data = worldData();
+  files['unreal/Data/world_b.json'] = JSON.stringify(data, null, 2) + '\n';
+  Object.assign(files, tableRows(data));
   return files;
 }
 
@@ -175,4 +178,32 @@ export async function downloadForUnreal() {
     await new Promise((r) => setTimeout(r, 150)); // browsers drop rapid repeated downloads
   }
   return Object.keys(files);
+}
+
+/**
+ * The same numbers as flat Data Table rows. Unreal's JSON import wants one object per row with a "Name" key (the
+ * row name) and one key per struct member, so nested lists are flattened here. Member names match the structs in
+ * docs/handoff/2026-12-17-world-to-unreal.md, section 2.
+ */
+function tableRows(d) {
+  const w = d.world;
+  const json = (rows) => JSON.stringify(rows, null, 2) + '\n';
+  const world = [{
+    Name: 'Default', Cell: w.Cell, PathHalfWidth: w.PathHalfWidth, PathTopZ: w.PathTopZ, LavaZ: w.LavaZ,
+    RacerRadius: w.RacerRadius, NoHazardCells: w.NoHazardCells, StartStraightCells: w.StartStraightCells,
+    StartRandomPieces: w.StartRandomPieces, ItemLanes2: w.ItemBoxLanes['2'], ItemLanes3: w.ItemBoxLanes['3'],
+    ItemBoxZ: w.ItemBoxZ,
+  }];
+  const pieces = d.pieces.map((p) => ({
+    Name: p.Id, DisplayName: p.Name, Moves: p.Moves, InHand: p.InHand,
+    ItemCell: p.Items.length ? p.Items[0].Cell : -1, ItemCount: p.Items.length ? p.Items[0].Count : 0,
+  }));
+  const zero = { Radius: 0, DefaultLane: 0, LaneAlternates: true, Effect: '', Factor: 0, Duration: 0, Force: 0,
+    CapsuleRadius: 0, CapsuleHalfLength: 0, TiltDegrees: 0, SquashTime: 0, Period: 0, Warn: 0, On: 0, OffsetPerCell: 0 };
+  const hazards = d.hazards.map(({ Type, ...h }) => ({ Name: Type, ...zero, ...h }));
+  return {
+    'unreal/Data/DT_World.json': json(world),
+    'unreal/Data/DT_Pieces.json': json(pieces),
+    'unreal/Data/DT_Hazards.json': json(hazards),
+  };
 }
