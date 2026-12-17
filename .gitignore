@@ -8,3 +8,4 @@ dist/
 *.blend1
 # Lockfile was built on Windows from copied packages and misses Mac/Linux binaries; versions are pinned in package.json instead.
 package-lock.json
+.vercel*
