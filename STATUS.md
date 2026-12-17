@@ -28,7 +28,13 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   log `{ wall, normal, push }`, bumper `{ bumper, normal, push, force 18 }` (squashes on hit),
   geyser `{ knockout }` only while `phase === 'on'` (cycle 3 s: off 1.4, warn 0.8, on 0.8; `nextIn` = seconds
   to the next eruption). Solid hazards and geysers always leave a free line (tested on 20 random tracks).
-* Next: ghost preview and hazard cursor (task 11), then lava glow, bloom, particles, normal maps (task 10).
+* Done: build-phase visuals, task 11. `course.showGhost(id)` (see-through piece at the track end, pale if it
+  fits, red cells where it breaks the rule; `showGhost(null)` hides; returns `canPlace(id)`),
+  `course.showHazardCursor(cell, type)` (cell outline, the hazard's area at its real lane, bobbing arrow; orange
+  = allowed, red = not; `-1` hides; returns allowed), `course.hazardCells(type)` for moving the cursor.
+  Both survive `addPiece` and `placeHazard`.
+* Next: lava world graphics (task 10: lava glow, bloom, embers), then normal maps. Unreal: same pieces, rule and
+  hazards as the web files (see docs/handoff/2026-12-17-web-to-unreal.md).
 * Blocked: none.
 
 ## C: Moaz (gameplay)

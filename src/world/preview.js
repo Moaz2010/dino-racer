@@ -36,7 +36,7 @@ function refresh({ frame = false, text = '' } = {}) {
     m.position.copy(b.pos);
     boxes.add(m);
   }
-  for (const btn of document.querySelectorAll('#pieces button')) btn.disabled = !course.canPlace(btn.dataset.id);
+  for (const btn of document.querySelectorAll('#pieces button')) btn.classList.toggle('nofit', !course.canPlace(btn.dataset.id));
   const names = course.placed.map((p) => p.id).join(' > ');
   document.getElementById('info').textContent =
     `${names} > finish\n${course.cells.length} cells, ${Math.round(course.length)} m, ${course.hazards.length} hazards, ` +
@@ -62,25 +62,54 @@ for (const p of PIECES) {
   const b = document.createElement('button');
   b.dataset.id = p.id;
   b.innerHTML = `${p.name}<small>${p.id}: ${p.moves.join(' ')}</small>`;
-  b.onclick = () => course.addPiece(p.id) && refresh({ frame: true });
+  b.onclick = () => {
+    if (!course.addPiece(p.id)) return;
+    refresh({ frame: true });
+    course.showGhost(p.id); // still hovering: show where the same piece would go next
+  };
+  b.onmouseenter = () => course.showGhost(p.id);
+  b.onmouseleave = () => course.showGhost(null);
   piecesEl.appendChild(b);
 }
+// Hazard cursor: pick a type, step along the cells, place.
 const hazardsEl = document.getElementById('hazards');
-for (const type of [...HAZARD_IDS, 'all 5']) {
+let cursorType = null;
+let cursorCell = -1;
+function moveCursor(step) {
+  if (!cursorType) return;
+  const n = course.cells.length;
+  cursorCell = THREE.MathUtils.clamp(cursorCell + step, 0, n - 1);
+  const ok = course.showHazardCursor(cursorCell, cursorType);
+  refresh({ text: `Cursor: ${cursorType} on cell ${cursorCell} (${ok ? 'allowed' : 'not allowed'}).` });
+}
+for (const type of HAZARD_IDS) {
   const b = document.createElement('button');
   b.textContent = type;
   b.onclick = () => {
-    const types = type === 'all 5' ? HAZARD_IDS : [type];
-    const placed = [];
-    for (const t of types) {
-      const free = course.cells.map((_, i) => i).filter((i) => course.canPlaceHazard(t, i));
-      const cell = free[Math.floor(Math.random() * free.length)];
-      if (cell !== undefined && course.placeHazard(t, cell)) placed.push(`${t} on cell ${cell}`);
-    }
-    refresh({ text: placed.length ? `Placed ${placed.join(', ')}.` : 'No free cell left.' });
+    cursorType = type;
+    hazardsEl.querySelectorAll('button').forEach((x) => x.classList.toggle('picked', x === b));
+    cursorCell = course.hazardCells(type)[0] ?? 0;
+    moveCursor(0);
   };
   hazardsEl.appendChild(b);
 }
+document.getElementById('prev').onclick = () => moveCursor(-1);
+document.getElementById('next').onclick = () => moveCursor(1);
+document.getElementById('place').onclick = () => {
+  if (!cursorType) return;
+  const h = course.placeHazard(cursorType, cursorCell);
+  refresh({ text: h ? `Placed ${cursorType} on cell ${cursorCell}.` : `Cannot place ${cursorType} on cell ${cursorCell}.` });
+  moveCursor(0);
+};
+document.getElementById('random-all').onclick = () => {
+  const placed = [];
+  for (const t of HAZARD_IDS) {
+    const free = course.hazardCells(t);
+    const cell = free[Math.floor(Math.random() * free.length)];
+    if (cell !== undefined && course.placeHazard(t, cell)) placed.push(`${t} on cell ${cell}`);
+  }
+  refresh({ text: placed.length ? `Placed ${placed.join(', ')}.` : 'No free cell left.' });
+};
 document.getElementById('hand-btn').onclick = () => {
   const hand = drawHand(course);
   document.getElementById('hand').textContent = `Hand: ${hand.pieces.join(', ') || '(no piece fits)'} + hazard ${hand.hazard}`;

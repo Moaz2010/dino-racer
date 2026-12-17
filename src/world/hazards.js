@@ -58,7 +58,7 @@ function shared() {
 export function createHazard(parent, type, s, cell, lane) {
   const def = HAZARDS[type];
   if (!def) return null;
-  if (lane === undefined) lane = def.lane * (cell % 2 ? -1 : 1);
+  if (lane === undefined) lane = hazardLane(type, cell);
   const pos = s.pos.clone().addScaledVector(s.side, lane);
   const make = { tar, boostpad, log, bumper, geyser }[type];
   const h = make(pos, s, def, cell);
@@ -71,6 +71,11 @@ export function createHazard(parent, type, s, cell, lane) {
   h.object.name = `hazard_${type}_${cell}`;
   parent.add(h.object);
   return h;
+}
+
+/** Default sideways shift of a hazard type on a cell (alternates side by cell so tracks vary). */
+export function hazardLane(type, cell) {
+  return (HAZARDS[type]?.lane || 0) * (cell % 2 ? -1 : 1);
 }
 
 /** Horizontal distance helper. */
