@@ -1,0 +1,330 @@
+// OWNER: C (gameplay). The build phase of a round, and the hazards that stay on the course between rounds.
+//
+// Builders take turns (the first builder rotates each round). Each gets a hand from B's drawHand(course):
+// 2 road pieces that fit at the end of the course + 1 hazard, and BUILD_TIME seconds.
+//   * A road piece shows a ghost preview (a see-through strip in the builder's colour) where it would go; playing
+//     it calls course.addPiece(id), so the course grows and the finish moves to the new end.
+//   * A hazard opens a cursor that moves cell by cell along the course (left/right) and across it (up/down);
+//     the action key drops it. One hazard per cell, never on the first 2 cells or the finish.
+// When time runs out the highlighted card is played automatically. AI builders play by themselves.
+//
+// Hazards are built with B's createObstacle (obstacles.js) and kept in our own group until B's task 9 adds
+// course.placeHazard; the effects reach the racers through data.hazardsAt (courseData.js).
+import * as THREE from 'three';
+import { drawHand } from '../world/course.js';
+import { getPiece } from '../world/pieces.js';
+import { createObstacle } from '../world/obstacles.js';
+import { buildCourseData } from './courseData.js';
+import { cardForPiece, cardForHazard, aiChooseCard } from './picks.js';
+
+export const BUILD_TIME = 12; // seconds to choose a card
+export const PLACE_TIME = 10; // seconds to place a hazard
+const SAFE_CELLS = 2; // no hazards on the first cells
+const LANES = [-0.8, 0, 0.8];
+
+// Grid helpers (the same rules as B's course.js: dir 0 = -Z, 1 = -X, 2 = +Z, 3 = +X).
+const DX = [0, -1, 0, 1];
+const DZ = [-1, 0, 1, 0];
+const turnDir = (dir, move) => (move === 'L' ? (dir + 1) % 4 : move === 'R' ? (dir + 3) % 4 : dir);
+
+export function createBuild({ scene, course, data }) {
+  const state = {
+    order: [],
+    turn: 0,
+    builder: null,
+    hand: [],
+    highlight: 0,
+    mode: 'idle', // idle | cards | place | done
+    timer: 0,
+    think: 0,
+    cursor: { cell: 0, lane: 1 },
+    repeat: 0,
+    log: [],
+    hazards: [], // { type, card, cell, lane, obj }
+  };
+
+  const hazardGroup = new THREE.Group();
+  hazardGroup.name = 'placed_hazards';
+  scene.add(hazardGroup);
+
+  // ---- Hazard cursor marker (a glowing ring with a pin)
+  const marker = new THREE.Group();
+  const markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.9, 40), markMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.15;
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2, 12), markMat);
+  pin.rotation.x = Math.PI;
+  marker.add(ring, pin);
+  marker.visible = false;
+  scene.add(marker);
+
+  // ---- Ghost preview of a road piece
+  const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+  let ghost = null;
+
+  function placedHits(pos) {
+    const out = [];
+    for (const h of state.hazards) {
+      if (h.obj.position.distanceToSquared(pos) > 15 * 15) continue;
+      const e = h.obj.hits(pos);
+      if (e) out.push(e);
+    }
+    return out;
+  }
+
+  function refresh() {
+    buildCourseData(course, data, { obstacles: state.hazards.map((h) => h.obj), hazardsAt: placedHits });
+  }
+
+  /** Centre-line points a piece would add after the current last cell (its finish cell moves to the end). */
+  function ghostPoints(id) {
+    const piece = getPiece(id);
+    const cells = course.cells;
+    const body = cells.slice(0, -1);
+    let prev = body.at(-1);
+    const pts = [];
+    const C = course.cell;
+    const h = C / 2;
+    for (const m of [...piece.moves, 'F']) {
+      const entry = prev.dir;
+      const c = { x: prev.x + DX[prev.dir], z: prev.z + DZ[prev.dir], entry, dir: turnDir(entry, m) };
+      const ax = c.x * C - DX[c.entry] * h;
+      const az = c.z * C - DZ[c.entry] * h;
+      const bx = c.x * C + DX[c.dir] * h;
+      const bz = c.z * C + DZ[c.dir] * h;
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8;
+        if (c.entry === c.dir) pts.push(new THREE.Vector3(ax + (bx - ax) * t, 0.06, az + (bz - az) * t));
+        else {
+          const kx = ax + DX[c.dir] * h;
+          const kz = az + DZ[c.dir] * h;
+          const a0 = Math.atan2(az - kz, ax - kx);
+          let sweep = Math.atan2(bz - kz, bx - kx) - a0;
+          sweep = Math.atan2(Math.sin(sweep), Math.cos(sweep));
+          pts.push(new THREE.Vector3(kx + Math.cos(a0 + sweep * t) * h, 0.06, kz + Math.sin(a0 + sweep * t) * h));
+        }
+      }
+      prev = c;
+    }
+    return pts;
+  }
+
+  function showGhost(id, color) {
+    if (ghost) {
+      scene.remove(ghost);
+      ghost.geometry.dispose();
+      ghost = null;
+    }
+    if (!id) return;
+    const pts = ghostPoints(id);
+    const half = course.width / 2;
+    const pos = [];
+    const idx = [];
+    const side = new THREE.Vector3();
+    pts.forEach((p, i) => {
+      const next = pts[Math.min(i + 1, pts.length - 1)];
+      const prev = pts[Math.max(i - 1, 0)];
+      side.set(-(next.z - prev.z), 0, next.x - prev.x).normalize();
+      pos.push(p.x - side.x * half, p.y, p.z - side.z * half, p.x + side.x * half, p.y, p.z + side.z * half);
+      if (i > 0) {
+        const b = i * 2;
+        idx.push(b - 2, b - 1, b, b - 1, b + 1, b);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    ghostMat.color.set(color);
+    ghost = new THREE.Mesh(geo, ghostMat);
+    ghost.renderOrder = 2;
+    scene.add(ghost);
+  }
+
+  // ---- Hazard spots
+  const cellSample = (ci) => course.samples[Math.min(course.samples.length - 1, ci * data.perCell + Math.floor(data.perCell / 2))];
+  function validCell(ci) {
+    const c = course.cells[ci];
+    return !!c && ci >= SAFE_CELLS && !c.finish && !c.hazard;
+  }
+  function randomValidCell() {
+    const n = course.cells.length;
+    for (let k = 0; k < 100; k++) {
+      const ci = Math.floor(n * (0.3 + Math.random() * 0.68)); // prefer the newer, later part of the course
+      if (validCell(ci)) return ci;
+    }
+    for (let ci = n - 2; ci >= SAFE_CELLS; ci--) if (validCell(ci)) return ci;
+    return -1;
+  }
+
+  function addHazard(card, ci, lane) {
+    const s = cellSample(ci);
+    const opts = { type: card.type, lane, period: 3, offset: Math.random() * 3 };
+    const obj = createObstacle(hazardGroup, { pos: s.pos, heading: s.heading, side: s.side }, opts, course.width / 2);
+    if (!obj) return;
+    course.cells[ci].hazard = true; // B's course skips item boxes on hazard cells
+    state.hazards.push({ type: card.type, card: card.id, cell: ci, lane, obj });
+  }
+
+  // ---- Turn flow
+  function startTurn() {
+    state.builder = state.order[state.turn];
+    const hand = drawHand(course);
+    state.hand = [...hand.pieces.map(cardForPiece), cardForHazard(hand.hazard)];
+    state.highlight = 0;
+    state.mode = 'cards';
+    state.timer = BUILD_TIME;
+    state.think = 0.8 + Math.random() * 0.6;
+    preview();
+  }
+
+  function preview() {
+    const card = state.hand[state.highlight];
+    showGhost(state.mode === 'cards' && card?.kind === 'piece' ? card.id : null, state.builder?.color || '#fff');
+    marker.visible = state.mode === 'place';
+  }
+
+  function playCard() {
+    const card = state.hand[state.highlight];
+    showGhost(null);
+    if (card.kind === 'piece') {
+      if (course.addPiece(card.id)) state.log.push({ racer: state.builder, card });
+      refresh();
+      nextTurn();
+      return;
+    }
+    const spot = randomValidCell();
+    if (spot < 0) return nextTurn(); // no free cell: skip
+    state.mode = 'place';
+    state.timer = PLACE_TIME;
+    state.think = 0.7 + Math.random() * 0.5;
+    const human = state.builder.isHuman && !state.auto;
+    state.cursor.cell = human ? Math.max(SAFE_CELLS, course.cells.length - 3) : spot;
+    state.cursor.lane = human ? 1 : Math.floor(Math.random() * 3);
+    preview();
+  }
+
+  function placeHazard() {
+    let ci = state.cursor.cell;
+    if (!validCell(ci)) ci = randomValidCell();
+    const card = state.hand[state.highlight];
+    if (ci >= 0) {
+      addHazard(card, ci, LANES[state.cursor.lane]);
+      state.log.push({ racer: state.builder, card });
+    }
+    marker.visible = false;
+    refresh();
+    nextTurn();
+  }
+
+  function nextTurn() {
+    state.turn++;
+    if (state.turn >= state.order.length) {
+      state.mode = 'done';
+      state.builder = null;
+      marker.visible = false;
+      showGhost(null);
+      return;
+    }
+    startTurn();
+  }
+
+  function moveCursor(step) {
+    const n = course.cells.length;
+    let ci = state.cursor.cell;
+    for (let k = 0; k < n; k++) {
+      ci = THREE.MathUtils.clamp(ci + step, SAFE_CELLS, n - 2);
+      if (validCell(ci) || ci === SAFE_CELLS || ci === n - 2) break;
+    }
+    state.cursor.cell = ci;
+  }
+
+  return {
+    state,
+    refresh,
+    validCell,
+    /** Place a hazard card directly (tests and tools): id from picks.js HAZARDS, cell index, lane 0..2. */
+    place(id, cell, lane = 1) {
+      if (!validCell(cell)) return false;
+      addHazard(cardForHazard(id), cell, LANES[lane]);
+      refresh();
+      return true;
+    },
+    /** New match: B's start track (8 straight cells + 2 random pieces + finish), no hazards. */
+    newMatch() {
+      for (const h of state.hazards) hazardGroup.remove(h.obj.object);
+      state.hazards = [];
+      course.reset();
+      refresh();
+    },
+    /** Start a round's build phase. builders: racers in seat order (isHuman, device, color, name). */
+    start(round, builders, auto = false) {
+      state.round = round;
+      state.auto = auto;
+      const first = (round - 1) % builders.length;
+      state.order = [...builders.slice(first), ...builders.slice(0, first)];
+      state.turn = 0;
+      state.log = [];
+      startTurn();
+    },
+    /**
+     * Per frame. input = one-shot presses of the active (human) builder { left, right, up, down, confirm },
+     * held = { steer } for a held cursor. auto = true plays human turns like the AI (autopilot).
+     */
+    update(dt, input, held, auto = false) {
+      state.auto = auto;
+      if (state.mode !== 'cards' && state.mode !== 'place') return;
+      const human = state.builder.isHuman && !auto;
+      state.timer -= dt;
+      if (state.mode === 'cards') {
+        if (human) {
+          const n = state.hand.length;
+          if (input.left) state.highlight = (state.highlight + n - 1) % n;
+          if (input.right) state.highlight = (state.highlight + 1) % n;
+          if (input.left || input.right) preview();
+          if (input.confirm || state.timer <= 0) playCard();
+        } else {
+          state.think -= dt;
+          if (state.think <= 0) {
+            state.highlight = aiChooseCard(state.hand, state.standings?.(state.builder) || {});
+            preview();
+            playCard();
+          }
+        }
+      } else if (human) {
+        // Cursor: left/right a cell at a time (hold to keep moving), up/down change the lane.
+        state.repeat -= dt;
+        if (input.left || input.right) {
+          moveCursor(input.left ? -1 : 1);
+          state.repeat = 0.35;
+        } else if (Math.abs(held.steer) > 0.5 && state.repeat <= 0) {
+          moveCursor(held.steer > 0 ? -1 : 1);
+          state.repeat = 0.12;
+        }
+        if (input.up) state.cursor.lane = Math.max(0, state.cursor.lane - 1);
+        if (input.down) state.cursor.lane = Math.min(2, state.cursor.lane + 1);
+        if (input.confirm || state.timer <= 0) placeHazard();
+      } else {
+        state.think -= dt;
+        if (state.think <= 0) placeHazard();
+      }
+      if (state.mode !== 'place') return;
+      const s = cellSample(state.cursor.cell);
+      marker.position.copy(s.pos).addScaledVector(s.side, LANES[state.cursor.lane] * (course.width / 2 - 2.2));
+      markMat.color.set(validCell(state.cursor.cell) ? 0x5cff7a : 0xff4a3a);
+      pin.position.y = 3.5 + Math.sin(performance.now() / 150) * 0.4;
+    },
+    /** Animate the placed hazards (call every frame). */
+    tick(dt, time) {
+      for (const h of state.hazards) h.obj.update(dt, time);
+    },
+    get done() {
+      return state.mode === 'done';
+    },
+    /** World position the build camera should look at. */
+    focus() {
+      if (state.mode === 'place') return marker.position;
+      return course.endFrame?.pos || data.centre.at(data.centre.count - 1).pos;
+    },
+  };
+}
