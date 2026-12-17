@@ -9,7 +9,7 @@ import { createLoop } from '../core/loop.js';
 import { createDebug } from '../core/debug.js';
 import { createLighting } from './lighting.js';
 import { createCourse, drawHand, CELL } from './course.js';
-import { PIECES } from './pieces.js';
+import { PIECES, HAZARD_IDS } from './pieces.js';
 
 const { renderer, scene, camera } = createRenderer(document.getElementById('app'));
 const { gui, stats } = createDebug();
@@ -39,7 +39,7 @@ function refresh({ frame = false, text = '' } = {}) {
   for (const btn of document.querySelectorAll('#pieces button')) btn.disabled = !course.canPlace(btn.dataset.id);
   const names = course.placed.map((p) => p.id).join(' > ');
   document.getElementById('info').textContent =
-    `${names} > finish\n${course.cells.length} cells, ${Math.round(course.length)} m, ` +
+    `${names} > finish\n${course.cells.length} cells, ${Math.round(course.length)} m, ${course.hazards.length} hazards, ` +
     `${course.itemBoxes.length} item box spots, ${course.samples.length} samples.\n${text}`;
   if (frame) frameCourse();
 }
@@ -64,6 +64,22 @@ for (const p of PIECES) {
   b.innerHTML = `${p.name}<small>${p.id}: ${p.moves.join(' ')}</small>`;
   b.onclick = () => course.addPiece(p.id) && refresh({ frame: true });
   piecesEl.appendChild(b);
+}
+const hazardsEl = document.getElementById('hazards');
+for (const type of [...HAZARD_IDS, 'all 5']) {
+  const b = document.createElement('button');
+  b.textContent = type;
+  b.onclick = () => {
+    const types = type === 'all 5' ? HAZARD_IDS : [type];
+    const placed = [];
+    for (const t of types) {
+      const free = course.cells.map((_, i) => i).filter((i) => course.canPlaceHazard(t, i));
+      const cell = free[Math.floor(Math.random() * free.length)];
+      if (cell !== undefined && course.placeHazard(t, cell)) placed.push(`${t} on cell ${cell}`);
+    }
+    refresh({ text: placed.length ? `Placed ${placed.join(', ')}.` : 'No free cell left.' });
+  };
+  hazardsEl.appendChild(b);
 }
 document.getElementById('hand-btn').onclick = () => {
   const hand = drawHand(course);
@@ -105,7 +121,17 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   document.getElementById('probe').textContent =
     `${on ? 'ON the path' : 'off: LAVA'}  (${course.distanceToCentre(hit).toFixed(2)} m from centre, limit ${(0.44 * CELL).toFixed(2)})\n` +
     `progress: cell ${p.segment}, ${p.along.toFixed(1)} m into it, ${p.total.toFixed(1)} m total`;
+  probeAt = hit.clone();
 });
+let probeAt = null;
+const effects = [];
+function probeHazards() {
+  if (!probeAt) return;
+  const list = course.hazardsAt(probeAt, effects).map((e) => `${e.hazard.type}: ${e.type}` + (e.factor ? ` x${e.factor}` : ''));
+  const geysers = course.hazards.filter((h) => h.type === 'geyser').map((h) => `cell ${h.cell} ${h.phase}`);
+  document.getElementById('effects').textContent =
+    `hazard under mouse: ${list.join(', ') || 'none'}` + (geysers.length ? `\ngeysers: ${geysers.join(', ')}` : '');
+}
 
 const f = gui.addFolder('World (B)');
 f.add(lighting.sun, 'intensity', 0, 6).name('sun');
@@ -113,6 +139,7 @@ f.add(lighting.sun, 'intensity', 0, 6).name('sun');
 loop.add((dt, time) => {
   course.update(dt, time);
   boxes.children.forEach((b, i) => (b.rotation.y = time * 1.5 + i));
+  probeHazards();
   controls.update();
   lighting.follow(controls.target);
 });

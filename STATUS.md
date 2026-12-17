@@ -20,12 +20,16 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   with rounded corners over a lava floor (lava shader); `onTrack` (44% of a cell), `progressAt` (searches near
   the hint), start track (8 straight + 2 random pieces + checkered finish), 6 turn-sequence pieces, placement
   rule (`canPlace`, `addPiece`), item box spots in `course.itemBoxes`, `drawHand(course)` returns
-  `{ pieces: [2 ids], hazard }` (fewer pieces if the track is boxed in). Tested on 30 random tracks in
-  `/world-preview.html`. Old themed course moved to `archive/world-v1-themed/`.
-* Next: the 5 hazards (task 9: tar, boost pad, log, bumper, geyser with warning, `placeHazard`), ghost preview and
-  hazard cursor, then lava glow, bloom, particles, normal maps.
-* Blocked: none. Note for Moaz: `main.js` still imports `./gameplay/race.js`, which is now in `archive/`, so
-  `npm run build` fails on `main` until the new race code lands.
+  `{ pieces: [2 ids], hazard }` (fewer pieces if the track is boxed in). Old themed course in `archive/world-v1-themed/`.
+* Done: the 5 hazards, task 9 (`src/world/hazards.js`). `course.canPlaceHazard(type, cell)`,
+  `course.placeHazard(type, cell)`, `course.hazards` (each `{ type, cell, pos, radius, phase }`),
+  `course.hazardsAt(pos)` effects, each with `hazard` attached:
+  tar `{ slow, factor 0.45 }`, boost pad `{ boost, factor 1.45, duration 0.9 }` (custom shader),
+  log `{ wall, normal, push }`, bumper `{ bumper, normal, push, force 18 }` (squashes on hit),
+  geyser `{ knockout }` only while `phase === 'on'` (cycle 3 s: off 1.4, warn 0.8, on 0.8; `nextIn` = seconds
+  to the next eruption). Solid hazards and geysers always leave a free line (tested on 20 random tracks).
+* Next: ghost preview and hazard cursor (task 11), then lava glow, bloom, particles, normal maps (task 10).
+* Blocked: none.
 
 ## C: Moaz (gameplay)
 * Done (Thu 17, built by Claude, tested in Playwright):

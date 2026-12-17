@@ -21,7 +21,7 @@
       button:hover:not(:disabled) { background: #4f3f30; }
       button:disabled { opacity: 0.35; cursor: not-allowed; }
       button small { display: block; opacity: 0.7; }
-      #info, #probe, #hand { white-space: pre-line; opacity: 0.9; }
+      #info, #probe, #hand, #effects { white-space: pre-line; opacity: 0.9; }
     </style>
   </head>
   <body>
@@ -39,10 +39,13 @@
         <button id="cells">Show cells</button>
       </div>
       <div id="hand"></div>
+      <h2>Place a hazard (on a random free cell)</h2>
+      <div id="hazards" class="grid"></div>
       <h2>Course</h2>
       <div id="info"></div>
       <h2>Mouse probe</h2>
       <div id="probe">Move the mouse over the world.</div>
+      <div id="effects"></div>
     </div>
     <script type="module" src="/src/world/preview.js"></script>
   </body>

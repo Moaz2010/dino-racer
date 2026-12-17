@@ -13,6 +13,11 @@
 //   { type: 'lava',   maxSpeed }       same as slow, but it is lava (gameplay may add damage or a respawn)
 //   { type: 'launch', upSpeed }        thrown into the air (geyser)
 //   { type: 'boost',  speed }          set speed to at least this (boost pad)
+// The 5 GRID hazards of the round-based game live in hazards.js and add these (plus slow and boost with a
+// `factor` instead of a speed):
+//   { type: 'bumper',   normal, push, force }   solid: move by push, then launch along normal at force m/s
+//   { type: 'knockout' }                        out of the round (lava geyser while erupting)
+// The obstacles in this file are the older themed ones; they can return later as unlockable hazards.
 import * as THREE from 'three';
 import { createLava } from './lava.js';
 

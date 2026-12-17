@@ -18,13 +18,16 @@
 //   onTrack(pos)            true within 44% of a cell of the centre line; off = into the lava
 //   progressAt(pos, hint)   { segment, along, total, distance }; segment = cell index, hint = last segment
 //   heightAt(i)             { y, gap } (flat for now)
-//   hazardsAt(pos)          obstacle effects (hazards arrive in the next step, task 9)
+//   hazards                 [{ type, cell, pos, radius, phase }] placed hazards (geyser phase: off, warn, on)
+//   canPlaceHazard(type, cell)  true on any cell but the first 2, the finish cell and a cell with a hazard
+//   placeHazard(type, cell)     put one there (returns the hazard, or null); item boxes on that cell go away
+//   hazardsAt(pos)          effects for a dino at pos: slow | boost | wall | bumper | knockout (see hazards.js)
 //   lava.contains(pos)      true off the path (old API: everything that is not path is lava)
 //   update(dt, time)        every frame
 import * as THREE from 'three';
 import { CELL, PIECES, START_PIECE, HAZARD_IDS, getPiece } from './pieces.js';
 import { createLava } from './lava.js';
-import { updateSharedObstacles } from './obstacles.js';
+import { createHazard, updateHazardShaders, HAZARDS } from './hazards.js';
 
 export { CELL };
 export const ON_TRACK = 0.44 * CELL; // metres from the centre line that still count as on the path
@@ -54,6 +57,7 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
     placed: [], // pieces in order: { id, firstCell, count }
     samples: [],
     itemBoxes: [],
+    hazards: [],
     spawns: [],
     endFrame: null,
     length: 0,
@@ -147,8 +151,33 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
       return { y: PATH_Y, gap: false };
     },
 
+    canPlaceHazard(type, cellIndex) {
+      const c = course.cells[cellIndex];
+      return !!HAZARDS[type] && !!c && cellIndex >= NO_ITEM_CELLS && !c.finish && !c.hazard;
+    },
+
+    /** Place a hazard on a cell. lane (optional) = sideways shift in metres; the default depends on the type. */
+    placeHazard(type, cellIndex, { lane } = {}) {
+      if (!course.canPlaceHazard(type, cellIndex)) return null;
+      course.cells[cellIndex].hazard = { type, lane };
+      rebuild(course);
+      return course.hazards.find((h) => h.cell === cellIndex);
+    },
+
+    /** Effects from every hazard touching a dino at `position` (usually none or one). */
     hazardsAt(position, out = []) {
       out.length = 0;
+      for (const h of course.hazards) {
+        const dx = h.pos.x - position.x;
+        const dz = h.pos.z - position.z;
+        const reach = h.radius + 3; // cheap check first
+        if (dx * dx + dz * dz > reach * reach) continue;
+        const e = h.hits(position);
+        if (e) {
+          e.hazard = h;
+          out.push(e);
+        }
+      }
       return out;
     },
 
@@ -159,7 +188,8 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
 
     update(dt, time) {
       course.floor?.update(dt, time);
-      updateSharedObstacles(time);
+      updateHazardShaders(time);
+      for (const h of course.hazards) h.update(dt, time);
     },
 
     dispose() {
@@ -334,6 +364,12 @@ function rebuild(course) {
 
   // Visuals.
   const group = course.group;
+  course.hazards = [];
+  cells.forEach((c, i) => {
+    if (!c.hazard) return;
+    const h = createHazard(group, c.hazard.type, samples[i * PER_CELL + PER_CELL / 2], i, c.hazard.lane);
+    if (h) course.hazards.push(h);
+  });
   group.add(buildPath(samples));
   group.add(buildFinish(last));
   group.add(buildStartLine(samples[PER_CELL]));
