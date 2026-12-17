@@ -69,7 +69,7 @@ and gaussian-splat-lite for Three.js (an optional "wow" background, not needed).
 * **Unreal Engine** later: Interchange glTF importer, Chaos Vehicle plugin.
 
 ## How each person uses Claude
-* Start Claude Code in the shared repo, give it this file first: "Read PLAN.md. I am person A/B/C."
+* Start Claude Code in the shared repo, give it this file first: "Read CLAUDE.md, docs/PLAN.md and your guide in docs/agents/. I am person A/B/C."
 * Ask for small, testable steps: "add a chase camera that lags behind the dino", "write a lava ShaderMaterial with
   scrolling noise", "write a Blender Python script for a low-poly T-Rex with these animations".
 * Pull before you start, commit small, never edit another person's folder without telling them.

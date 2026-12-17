@@ -8,17 +8,17 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   physics, shadows, lava ShaderMaterial, `.glb` auto swap). `npm run build` passes; tested in Chromium at 60 fps.
 * Not done yet: Tail Swipe, Roar Wave, Speed Meteor, menus, win screen, sound, skybox, particles, bloom, mini-map.
 
-## A: Dinos and animation
+## A: Youssef (dinos and animation)
 * Done: placeholder boxes in `src/dinos/dino.js` with the 4 file names wired up.
 * Next: first dino (`dino_trex.glb`, faces -Z, 5 clips), then the egg and item box models.
 * Blocked: none.
 
-## B: World and graphics
+## B: Adham (world and graphics)
 * Done: grey-box track (`src/world/track.js`), sun + shadows (`lighting.js`), sample lava shader (`lava.js`).
 * Next: track shape (jungle, volcano pass, canyon jump), skybox, lava texture and glow, particles.
 * Blocked: none.
 
-## C: Gameplay
+## C: Moaz (gameplay)
 * Done: driving, chase camera, AI path following, laps and positions, Egg Bomb, HUD (`src/gameplay/`).
 * Next: tune the driving feel, then the other 3 weapons, start menu, win screen with lap times, sound.
 * Blocked: none.

@@ -1,7 +1,10 @@
 # Dino Racer
 
 An original 3D kart-style racing game where dinosaurs race on one track and use weapons.
-Three.js + Vite, physics for projectiles with cannon-es. Course graphics project; the full plan is in `PLAN.md`.
+Three.js + Vite, physics for projectiles with cannon-es. Course graphics project; the full plan is in `docs/PLAN.md`.
+
+**Team:** Youssef (A, dinos and animation), Adham (B, track, world and graphics), Moaz (C, gameplay).
+Each person has a guide with a ready first prompt for Claude Code in `docs/agents/`.
 
 ## Run it
 
@@ -30,9 +33,9 @@ The fps counter is in the top-right corner. Target: 60 fps on a normal laptop.
 
 | Folder | Owner | What |
 |---|---|---|
-| `src/dinos/` | **A**: dinos and animation | racer visuals, weapon models, animations |
-| `src/world/` | **B**: world and graphics | track, sky, lights, shadows, shaders, particles, bloom, mini-map |
-| `src/gameplay/` | **C**: gameplay | driving, camera, laps, AI, items, HUD, menus, sound |
+| `src/dinos/` | **A (Youssef)**: dinos and animation | racer visuals, weapon models, animations |
+| `src/world/` | **B (Adham)**: world and graphics | track, sky, lights, shadows, shaders, particles, bloom, mini-map |
+| `src/gameplay/` | **C (Moaz)**: gameplay | driving, camera, laps, AI, items, HUD, menus, sound |
 | `src/core/` | shared | renderer, game loop, keyboard input, `.glb` loader, tuning panel |
 | `src/main.js` | shared | wires the parts together; keep it short |
 | `public/assets/models/` | A and B | `.glb` files |

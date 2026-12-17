@@ -1,38 +1,46 @@
 # Dino Racer: notes for Claude and for the team
 
-Read `PLAN.md` first: it is the spec. This file is the short version plus the house rules.
+Read `docs/PLAN.md` first: it is the spec. Then read your own guide in `docs/agents/`.
+This file is the short version plus the house rules.
 
 ## The game
 
 An original 3D kart-style racer: you plus 3 AI dinosaurs, one track, 3 laps (jungle start, volcano pass with a
 lava river, canyon jump, finish). Item boxes give one weapon at a time: **Egg Bomb** (thrown forward),
 **Tail Swipe** (side hit), **Roar Wave** (pushes nearby racers back), **Speed Meteor** (boost). Win screen with
-positions and lap times. Three.js + Vite web game, due Sunday; later the `.glb` art moves to Unreal.
+positions and lap times. Three.js + Vite web game, due Sunday 20 December 2026; later the `.glb` art moves to Unreal.
+Gameplay feel takes inspiration from the party racer Make Way (see `docs/reference/makeway-gameplay.md`).
 
-## "I am person A / B / C"
+## The team: "I am person A / B / C"
 
-Each teammate starts a Claude Code session with: **"Read CLAUDE.md and PLAN.md. I am person A"** (or B, or C).
+Each teammate starts a Claude Code session with the "first prompt" from their guide, which begins:
+**"Read CLAUDE.md, docs/PLAN.md and docs/agents/<my guide>. I am person A"** (or B, or C).
 Claude then works only inside that person's area:
 
-| Person | Owns (edit freely) | Delivers |
-|---|---|---|
-| **A: Dinos and animation** | `src/dinos/`, dino and weapon `.glb` files | 4 dinos with `idle run hit attack win`, egg and meteor models, item box |
-| **B: World and graphics** | `src/world/`, track/sky/texture files | track + collision, skybox, lighting and shadows, lava/water shader, particles, bloom, mini-map |
-| **C: Gameplay** | `src/gameplay/`, audio files | driving and camera, laps, AI, items and the 4 weapons, hit reactions, HUD, menus, sound |
+| Person | Who | Guide | Owns (edit freely) |
+|---|---|---|---|
+| **A: Dinos and animation** | Youssef (`youssef-maged`) | `docs/agents/dinos-youssef.md` | `src/dinos/`, dino, weapon and item-box `.glb` files |
+| **B: World and graphics** | Adham | `docs/agents/track-adham.md` | `src/world/`, track, sky, texture and fx files |
+| **C: Gameplay** | Moaz | `docs/agents/gameplay-moaz.md` | `src/gameplay/`, audio files |
 
 Shared files (`src/core/`, `src/main.js`, `index.html`, `vite.config.js`, `package.json`): small changes only,
 and say so in the team chat first. **Never edit another person's folder without telling them.**
-If you need something from another area, add a function to your own folder and ask its owner to call it, or
-write it in STATUS.md under "blocked".
+If you need something from another area, write it in STATUS.md under "blocked" or ask its owner.
 
-## How the code fits together
+## How the code fits together (the contracts)
 
-* `src/main.js` creates the world (B), the dinos (A) and the gameplay (C), then runs one loop.
-* Gameplay moves `dino.root` (a Group) and calls `dino.setAnimation('run' | 'idle' | 'hit' | ...)`.
-* Gameplay reads the track through `track.samples` (centre line points) and `track.nearest(pos)`.
-  If B replaces the road with a `.glb`, keep that API (the centre line can stay a curve).
+* `src/main.js` creates the world (B), then the race (C), which creates the dinos (A).
+* **Dino contract (A to C):** `createDino(type)` returns `{ root, setAnimation(name), update(dt) }`.
+  Gameplay moves and turns `root` and calls `setAnimation('idle' | 'run' | 'hit' | 'attack' | 'win')`.
+  Dropping `public/assets/models/dino_<type>.glb` in swaps the grey box for the model.
+* **Track contract (B to C):** `createTrack(scene)` returns at least `{ samples, width }` (the grey-box centre
+  line). When B loads `track_main.glb`, also set `track.model` (the glTF scene) and `track.ready` (a Promise).
+  Gameplay then reads these **named empties** from it: `path_000...` (road centre, in driving order, required),
+  `racingline_000...` (optional), `checkpoint_00...` (00 = start/finish line), `spawn_0...spawn_3` (grid,
+  facing -Z of the empty = driving direction), `itembox_0...`, and a mesh named `collision` for ground height
+  (ramps and jumps come from its shape). Missing pieces fall back to the grey-box data.
 * `lava.contains(pos)` tells gameplay when a racer is on lava.
-* `loadModelInto(group, 'file.glb', { placeholder })` swaps a grey box for a model when the file exists.
+* `loadModelInto(group, 'file.glb', { placeholder })` (in `src/core/assets.js`) swaps a box for a model.
 * Add live sliders in your own lil-gui folder (`gui.addFolder('World (B)')`).
 
 ## Asset rules (everyone)
@@ -40,7 +48,7 @@ write it in STATUS.md under "blocked".
 * `.glb` only, 1 unit = 1 metre, Y up, dinos face -Z, origin at the feet.
 * Dinos about 3k to 8k triangles; track pieces about 20k total; textures 1024 px; one PBR material per object.
 * Animation names exactly `idle`, `run`, `hit`, `attack`, `win`.
-* File names: `dino_trex.glb`, `track_volcano.glb`, `weapon_egg.glb`, `fx_*.png`.
+* File names: `dino_trex.glb`, `track_main.glb`, `weapon_egg.glb`, `item_box.glb`, `fx_*.png`.
 * Free licences only; check the licence page; add every borrowed file to `CREDITS.md` (source, author, licence).
 
 ## Original IP
@@ -48,6 +56,10 @@ write it in STATUS.md under "blocked".
 This is **our own game**. No copied characters, logos, names, art, music or sounds from existing games
 (no kart racers' item designs, no famous dinosaur characters). Generic real dinosaurs (T-Rex, Raptor,
 Triceratops, Stegosaurus) in our own style are fine. Borrowed assets must be free-licensed and credited.
+
+**Make Way rule:** we study Make Way only from public sources (store page, trailers, gameplay videos,
+reviews) for mechanics and game feel. Never decompile, extract or reverse-engineer its files or code, and never
+copy its name, levels, track pieces' look, art, characters, music, sounds or UI look.
 
 ## Workflow
 
