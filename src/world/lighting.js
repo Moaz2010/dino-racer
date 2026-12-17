@@ -1,15 +1,23 @@
 // OWNER: B (world and graphics). Sky colour, fog, sun with shadows.
-// Later: Poly Haven HDRI skybox + environment map, bloom, particles.
+// Two presets: 'day' (grass track) and 'lava' (the round-based lava world). Bloom is in postfx.js.
 import * as THREE from 'three';
 
-export function createLighting(scene) {
-  scene.background = new THREE.Color(0x87b5e0);
-  scene.fog = new THREE.Fog(0x87b5e0, 120, 380);
+/** Looks per world. 'day' = the old grass track; 'lava' = the stone path over the lava floor. */
+const PRESETS = {
+  day: { sky: 0x87b5e0, fog: [120, 380], hemiSky: 0xcfe8ff, hemiGround: 0x4a5a30, hemi: 1.2, sun: 0xfff1d6, sunPower: 2.6 },
+  // Smoky dusk sky; the hemisphere light's ground colour is lava orange, so everything is lit warm from below.
+  lava: { sky: 0x2a1410, fog: [90, 420], hemiSky: 0x8a6a5a, hemiGround: 0xff6a2a, hemi: 0.8, sun: 0xffd2aa, sunPower: 2.0 },
+};
 
-  const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x4a5a30, 1.2);
+export function createLighting(scene, { preset = 'day' } = {}) {
+  const P = PRESETS[preset] || PRESETS.day;
+  scene.background = new THREE.Color(P.sky);
+  scene.fog = new THREE.Fog(P.sky, ...P.fog);
+
+  const hemi = new THREE.HemisphereLight(P.hemiSky, P.hemiGround, P.hemi);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+  const sun = new THREE.DirectionalLight(P.sun, P.sunPower);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   // A small shadow box that follows the player keeps shadows sharp and cheap.

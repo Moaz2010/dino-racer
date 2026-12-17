@@ -33,8 +33,15 @@ One section per person. Keep each to three lines: **Done**, **Next**, **Blocked*
   `course.showHazardCursor(cell, type)` (cell outline, the hazard's area at its real lane, bobbing arrow; orange
   = allowed, red = not; `-1` hides; returns allowed), `course.hazardCells(type)` for moving the cursor.
   Both survive `addPiece` and `placeHazard`.
-* Next: lava world graphics (task 10: lava glow, bloom, embers), then normal maps. Unreal: same pieces, rule and
-  hazards as the web files (see docs/handoff/2026-12-17-web-to-unreal.md).
+* Done: lava world graphics, task 10. Lava shader rewritten (`lava.js`: domain-warped noise, dark crust plates,
+  glowing cracks, molten rivers, breathing pulse, HDR output); bloom (`postfx.js`, UnrealBloomPass at half
+  resolution, only colours above 1.0 glow); 600 GPU embers rising from the lava (`embers.js`); `lighting.js`
+  preset `'lava'` (smoky sky, lava-orange bounce light); geyser, bumper band and boost pad glow into the bloom.
+  Sliders in the preview's World (B) folder (bloom on/off and strength, embers, lava flow and glow).
+  Not measured: real fps (no GPU here); check on a laptop and turn bloom or embers off if it drops.
+  For the web game: bloom needs `main.js` to pass `post.asRenderer` to `createLoop` (shared file, ask first).
+* Next: normal-mapped path texture, then help port pieces, rule and hazards to Unreal
+  (see docs/handoff/2026-12-17-web-to-unreal.md).
 * Blocked: none.
 
 ## C: Moaz (gameplay)

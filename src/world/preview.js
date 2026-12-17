@@ -8,13 +8,17 @@ import { createRenderer } from '../core/renderer.js';
 import { createLoop } from '../core/loop.js';
 import { createDebug } from '../core/debug.js';
 import { createLighting } from './lighting.js';
+import { createPostFX } from './postfx.js';
+import { createEmbers } from './embers.js';
 import { createCourse, drawHand, CELL } from './course.js';
 import { PIECES, HAZARD_IDS } from './pieces.js';
 
 const { renderer, scene, camera } = createRenderer(document.getElementById('app'));
 const { gui, stats } = createDebug();
-const loop = createLoop({ renderer, scene, camera, stats });
-const lighting = createLighting(scene);
+const post = createPostFX(renderer, scene, camera); // bloom
+const loop = createLoop({ renderer: post.asRenderer, scene, camera, stats });
+const lighting = createLighting(scene, { preset: 'lava' });
+const embers = createEmbers(scene);
 lighting.sun.shadow.camera.far = 300;
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -164,9 +168,14 @@ function probeHazards() {
 
 const f = gui.addFolder('World (B)');
 f.add(lighting.sun, 'intensity', 0, 6).name('sun');
+post.addGui(f);
+embers.addGui(f);
+f.add(course.lavaLook, 'flow', 0, 2).name('lava flow');
+f.add(course.lavaLook, 'glow', 0, 2).name('lava glow');
 
 loop.add((dt, time) => {
   course.update(dt, time);
+  embers.update(dt, time, controls.target);
   boxes.children.forEach((b, i) => (b.rotation.y = time * 1.5 + i));
   probeHazards();
   controls.update();
@@ -175,4 +184,4 @@ loop.add((dt, time) => {
 loop.start();
 refresh({ frame: true });
 
-if (import.meta.env.DEV) window.__world = { course, scene, camera, controls, drawHand };
+if (import.meta.env.DEV) window.__world = { course, scene, camera, controls, drawHand, post, embers, lighting };

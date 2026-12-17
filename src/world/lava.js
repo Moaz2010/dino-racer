@@ -1,6 +1,5 @@
-// OWNER: B (world and graphics). Sample custom ShaderMaterial: a scrolling lava strip.
-// This is the starting point for the graded "custom shader". Ideas to grow it:
-// vertex waves, a lava texture or normal map, emissive bloom (post-processing), a water variant.
+// OWNER: B (world and graphics). Custom lava ShaderMaterial: swirling molten lava with dark crust plates and
+// glowing cracks (domain-warped fractal noise, no textures). Used for strips and for the big lava floor.
 import * as THREE from 'three';
 
 const vertexShader = /* glsl */ `
@@ -21,6 +20,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uHot;
   uniform vec3 uCool;
   uniform vec2 uScale;
+  uniform float uGlow;
   varying vec2 vUv;
 
   // Cheap value noise (no texture needed).
@@ -36,15 +36,32 @@ const fragmentShader = /* glsl */ `
     for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
     return v;
   }
+  // Ridged noise: bright thin lines where the noise crosses 0.5 (the glowing cracks between crust plates).
+  float cracks(vec2 p) {
+    float v = 0.0, a = 0.6;
+    for (int i = 0; i < 3; i++) { v += a * pow(1.0 - abs(noise(p) * 2.0 - 1.0), 8.0); p *= 2.1; a *= 0.5; }
+    return v;
+  }
 
   void main() {
     vec2 uv = vUv * uScale;               // how many noise tiles across the plane
-    uv.x -= uTime * uFlowSpeed;            // flow along the strip
-    float n = fbm(uv + fbm(uv + uTime * 0.2));
-    float glow = smoothstep(0.35, 0.75, n);
-    vec3 color = mix(uCool, uHot, glow);
-    color += pow(glow, 6.0) * vec3(1.0, 0.9, 0.4); // bright cracks
+    vec2 flow = vec2(1.0, 0.6) * uTime * uFlowSpeed * 0.35;
+    // Domain warp: bend the coordinates with another noise so the lava swirls instead of sliding.
+    vec2 warp = vec2(fbm(uv * 0.7 + flow), fbm(uv * 0.7 - flow + 4.3));
+    float n = fbm(uv + warp * 1.6 + flow);
+
+    // Molten lava where n is low, cooled dark crust plates where n is high.
+    float crust = smoothstep(0.33, 0.47, n);   // most of the floor is crust; molten rivers run between
+    float pulse = 0.85 + 0.15 * sin(uTime * 1.7 + n * 9.0);       // the heat breathes
+    vec3 molten = mix(uHot, vec3(1.0, 0.6, 0.3), smoothstep(0.3, 0.12, n)) * 1.5 * pulse; // hottest = brightest
+    vec3 rock = uCool * (0.4 + 0.5 * fbm(uv * 3.0));
+    vec3 color = mix(molten, rock, crust);
+    // Glowing cracks run across the crust plates.
+    color += uHot * cracks(uv * 1.8 + warp) * crust * 1.8 * pulse;
+    // Values above 1.0 are brighter than white: the bloom pass (postfx.js) makes exactly those glow.
+    color *= uGlow;
     gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
@@ -64,8 +81,9 @@ export function createLava(scene, { width = 30, depth = 6, position = new THREE.
     uniforms: {
       uTime: { value: 0 },
       uFlowSpeed: { value: 0.35 },
-      uHot: { value: new THREE.Color(0xffa020) },
-      uCool: { value: new THREE.Color(0x3a0500) },
+      uHot: { value: new THREE.Color(0xff5a10) },
+      uCool: { value: new THREE.Color(0x2a0c05) },
+      uGlow: { value: 1 },
       uScale: { value: new THREE.Vector2(...scale) },
     },
   });

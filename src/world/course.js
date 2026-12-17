@@ -63,6 +63,7 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
     samples: [],
     itemBoxes: [],
     hazards: [],
+    lavaLook: { flow: 0.35, glow: 1 }, // lava floor settings (kept when the floor is rebuilt)
     spawns: [],
     endFrame: null,
     length: 0,
@@ -209,7 +210,11 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
     },
 
     update(dt, time) {
-      course.floor?.update(dt, time);
+      if (course.floor) {
+        course.floor.update(dt, time);
+        course.floor.material.uniforms.uFlowSpeed.value = course.lavaLook.flow;
+        course.floor.material.uniforms.uGlow.value = course.lavaLook.glow;
+      }
       updateHazardShaders(time);
       for (const h of course.hazards) h.update(dt, time);
       animateOverlay(course, time);

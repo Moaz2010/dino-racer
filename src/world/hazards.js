@@ -44,7 +44,7 @@ function shared() {
     rings: keep(new THREE.MeshStandardMaterial({ color: 0xc79a62, roughness: 0.8 })),
     rock: keep(new THREE.MeshStandardMaterial({ color: 0x2e2724, roughness: 0.9, flatShading: true })),
     stone: keep(new THREE.MeshStandardMaterial({ color: 0x8c8075, roughness: 0.7, flatShading: true })),
-    glow: keep(new THREE.MeshBasicMaterial({ color: 0xff7a1a })),
+    glow: keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.75, 0.15) })), // above 1.0: blooms
     disc: keep(new THREE.CircleGeometry(1, 32)),
     boost: keep(makeBoostMaterial()),
   };
@@ -256,9 +256,9 @@ function geyser(pos, s, def, cell) {
   ring.rotation.x = -Math.PI / 2; // shows the danger area during the warning
   ring.position.y = 0.06;
   object.add(ring);
-  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.8 }));
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.8, 0.15), transparent: true, opacity: 0.8 }));
   object.add(bubble);
-  const column = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.3, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.3, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 0.55, 0.1), transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
   object.add(column);
 
   const offset = (cell * 0.77) % GEYSER.period;
@@ -278,7 +278,7 @@ function geyser(pos, s, def, cell) {
       bubble.scale.set(0.5 + w * 2.2, 0.3 + w * 1.6, 0.5 + w * 2.2);
       ring.material.opacity = h.phase === 'off' ? 0 : h.phase === 'warn' ? 0.25 + 0.5 * w : 0.9;
       const heat = h.phase === 'on' ? 1 : w; // dark red, heating to orange (never yellow: a player colour)
-      pool.material.color.setRGB(0.35 + heat * 0.65, 0.1 + heat * 0.32, 0.02);
+      pool.material.color.setRGB(0.35 + heat * 1.85, 0.1 + heat * 0.6, 0.02); // above 1.0 when hot: blooms
       column.visible = h.phase === 'on';
       if (column.visible) {
         const k = Math.sin(((t - onAt) / GEYSER.on) * Math.PI); // shoot up, then fall
