@@ -1,104 +1,301 @@
-// OWNER: C (gameplay). Item boxes and weapons. Only the Egg Bomb exists so far (placeholder art).
-// The egg flies with cannon-es physics (gravity + bounce on the ground).
-// To add Tail Swipe, Roar Wave, Speed Meteor: add a case in useItem() and a name in ITEMS.
-// A can swap the egg/box looks by dropping weapon_egg.glb / item_box.glb into public/assets/models/.
+// OWNER: C (gameplay). Item boxes and the 4 weapons from PLAN.md.
+//   Egg Bomb     thrown forward in an arc (cannon-es physics), explodes on landing or on a racer
+//   Tail Swipe   instant hit on racers right beside you
+//   Roar Wave    pushes everyone nearby away; very close racers also spin
+//   Speed Meteor a long boost; ramming a racer while it lasts knocks them out
+// Catch-up: racers at the back get stronger items more often (see ODDS).
+// A's models appear automatically when present: item_box.glb, weapon_egg.glb, weapon_meteor.glb.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { tuning } from './racer.js';
+import { loadModelInto } from '../core/assets.js';
+import { hitRacer, giveBoost } from './racer.js';
 
-export const ITEMS = ['eggBomb'];
-export const ITEM_LABELS = { eggBomb: 'Egg Bomb' };
+export const ITEMS = ['eggBomb', 'tailSwipe', 'roarWave', 'speedMeteor'];
+export const ITEM_LABELS = { eggBomb: 'Egg Bomb', tailSwipe: 'Tail Swipe', roarWave: 'Roar Wave', speedMeteor: 'Speed Meteor' };
+export const ITEM_COLORS = { eggBomb: '#f4ecd8', tailSwipe: '#7ddc6a', roarWave: '#6ac7ff', speedMeteor: '#ff8a2a' };
+
+// Weights per race position (1st..4th) for [egg, swipe, roar, meteor].
+const ODDS = [
+  [5, 4, 1, 0],
+  [4, 3, 2, 1],
+  [2, 2, 3, 3],
+  [1, 1, 3, 5],
+];
 
 const RESPAWN = 3; // seconds before a used box comes back
-const EGG_LIFE = 4;
-const HIT_RADIUS = 2;
+const EGG_LIFE = 3;
+const EGG_BLAST = 4; // blast radius in metres
+const SWIPE_RANGE = 4.2;
+const ROAR_RANGE = 14;
+const METEOR_TIME = 2.2;
 
-export function createItems(scene, track) {
-  // Physics world just for projectiles; racers use the simple arcade code in racer.js.
-  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) });
+export function createItems(scene, data, sound) {
+  // Physics world just for projectiles; racers use the arcade code in racer.js.
+  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -22, 0) });
   const groundMat = new CANNON.Material('ground');
   const eggMat = new CANNON.Material('egg');
-  world.addContactMaterial(new CANNON.ContactMaterial(groundMat, eggMat, { restitution: 0.45, friction: 0.3 }));
+  world.addContactMaterial(new CANNON.ContactMaterial(groundMat, eggMat, { restitution: 0.3, friction: 0.4 }));
   const ground = new CANNON.Body({ mass: 0, material: groundMat, shape: new CANNON.Plane() });
   ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
   world.addBody(ground);
 
-  // Item boxes: rows of 3 across the road at two places on the lap.
-  const boxGeo = new THREE.BoxGeometry(1.4, 1.4, 1.4);
-  const boxMat = new THREE.MeshStandardMaterial({
-    color: 0xffd23f,
-    emissive: 0x664400,
-    transparent: true,
-    opacity: 0.85,
+  // ---- Item boxes
+  const boxPlaceholder = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 1.4, 1.4),
+    new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x664400, transparent: true, opacity: 0.85 }),
+  );
+  boxPlaceholder.castShadow = true;
+  const boxTemplate = new THREE.Group();
+  boxTemplate.add(boxPlaceholder);
+  const boxes = data.itemSpots.map((pos) => {
+    const holder = boxTemplate.clone();
+    holder.position.copy(pos);
+    scene.add(holder);
+    return { holder, cooldown: 0 };
   });
-  const boxes = [];
-  for (const at of [120, 270]) {
-    const s = track.samples[at];
-    for (const lane of [-4, 0, 4]) {
-      const mesh = new THREE.Mesh(boxGeo, boxMat);
-      mesh.position.copy(s.pos).addScaledVector(s.side, lane).setY(1.2);
-      mesh.castShadow = true;
-      scene.add(mesh);
-      boxes.push({ mesh, cooldown: 0 });
+  // When item_box.glb exists, swap every box (clones share the loaded model).
+  const boxSwap = new THREE.Group();
+  loadModelInto(boxSwap, 'item_box.glb').then((res) => {
+    if (!res) return;
+    for (const b of boxes) {
+      b.holder.children[0].visible = false;
+      b.holder.add(res.model.clone());
+    }
+  });
+
+  // ---- Egg and meteor templates (grey-box shapes until A's models exist)
+  const eggTemplate = new THREE.Group();
+  const eggGeo = new THREE.SphereGeometry(0.4, 16, 12);
+  eggGeo.scale(1, 1.3, 1);
+  const eggPlaceholder = new THREE.Mesh(eggGeo, new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.5 }));
+  eggPlaceholder.castShadow = true;
+  eggTemplate.add(eggPlaceholder);
+  loadModelInto(eggTemplate, 'weapon_egg.glb', { placeholder: eggPlaceholder });
+
+  const meteorTemplate = new THREE.Group();
+  const meteorPlaceholder = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.7, 0),
+    new THREE.MeshStandardMaterial({ color: 0x8a3b12, emissive: 0xff5a00, emissiveIntensity: 0.8, flatShading: true }),
+  );
+  meteorTemplate.add(meteorPlaceholder);
+  loadModelInto(meteorTemplate, 'weapon_meteor.glb', { placeholder: meteorPlaceholder });
+
+  const eggs = [];
+  const effects = []; // short-lived visuals: { mesh, age, life, update(e, t) }
+  const meteors = new Map(); // racer -> meteor visual while boosting
+
+  function addEffect(mesh, life, update) {
+    scene.add(mesh);
+    effects.push({ mesh, age: 0, life, update });
+  }
+
+  function blastAt(position, owner, racers) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85 }),
+    );
+    mesh.position.copy(position);
+    addEffect(mesh, 0.4, (e, t) => {
+      e.mesh.scale.setScalar(1 + t * EGG_BLAST * 2);
+      e.mesh.material.opacity = 0.85 * (1 - t);
+    });
+    sound?.play('explosion');
+    for (const r of racers) {
+      const d = r.position.distanceTo(position);
+      if (d < EGG_BLAST) {
+        const away = new THREE.Vector3().subVectors(r.position, position).setY(0).normalize().multiplyScalar(6);
+        if (hitRacer(r, away)) sound?.play('hit');
+      }
     }
   }
 
-  const eggGeo = new THREE.SphereGeometry(0.4, 16, 12);
-  eggGeo.scale(1, 1.3, 1);
-  const eggMatVis = new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.5 });
-  const eggs = [];
-  const blasts = [];
-
-  function useItem(racer) {
-    if (racer.item !== 'eggBomb') return;
+  // ---- Using an item
+  function useItem(racer, racers) {
+    const item = racer.item;
+    if (!item || racer.stun > 0 || racer.respawnTimer > 0) return false;
     racer.item = null;
+    racer.itemHeld = 0;
+    racer.dino.setAnimation('attack');
     const fwd = racer.forward(new THREE.Vector3());
-    const start = racer.position.clone().addScaledVector(fwd, 2.5).setY(1.5);
-    const body = new CANNON.Body({ mass: 1, material: eggMat, shape: new CANNON.Sphere(0.4) });
-    body.position.set(start.x, start.y, start.z);
-    const v = Math.max(racer.speed, 0) + 28;
-    body.velocity.set(fwd.x * v, 6, fwd.z * v);
-    world.addBody(body);
-    const mesh = new THREE.Mesh(eggGeo, eggMatVis);
-    mesh.castShadow = true;
-    scene.add(mesh);
-    eggs.push({ body, mesh, owner: racer, age: 0 });
+
+    if (item === 'eggBomb') {
+      const start = racer.position.clone().addScaledVector(fwd, 2.5).setY(racer.position.y + 1.5);
+      const body = new CANNON.Body({ mass: 1, material: eggMat, shape: new CANNON.Sphere(0.4) });
+      body.position.set(start.x, start.y, start.z);
+      // Aim assist: if a rival is roughly ahead, lob the egg so it lands on them.
+      const vy = 7;
+      const g = -world.gravity.y;
+      const flight = (vy + Math.sqrt(vy * vy + 2 * g * start.y)) / g; // seconds until it lands
+      let dir = fwd.clone();
+      let v = Math.max(racer.speed, 0) + 22;
+      const target = findTargetAhead(racer, racers, fwd);
+      if (target) {
+        const to = new THREE.Vector3().subVectors(target.position, start).setY(0);
+        const lead = target.forward(new THREE.Vector3()).multiplyScalar(Math.max(0, target.speed) * flight);
+        to.add(lead);
+        dir = to.clone().normalize();
+        v = THREE.MathUtils.clamp(to.length() / flight, 10, 45);
+      }
+      body.velocity.set(dir.x * v, vy, dir.z * v);
+      body.angularVelocity.set(fwd.z * 8, 0, -fwd.x * 8);
+      let landed = false;
+      body.addEventListener('collide', (e) => {
+        if (e.body === ground) landed = true;
+      });
+      world.addBody(body);
+      const mesh = eggTemplate.clone();
+      scene.add(mesh);
+      eggs.push({ body, mesh, owner: racer, age: 0, get landed() { return landed; } });
+      sound?.play('egg_throw');
+    }
+
+    if (item === 'tailSwipe') {
+      for (const r of racers) {
+        if (r === racer) continue;
+        const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
+        if (to.length() < SWIPE_RANGE && Math.abs(r.position.y - racer.position.y) < 2) {
+          const away = to.normalize().multiplyScalar(10);
+          if (hitRacer(r, away)) sound?.play('hit');
+        }
+      }
+      // Visual: a half ring sweeping around the racer.
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(SWIPE_RANGE * 0.8, 0.25, 8, 24, Math.PI),
+        new THREE.MeshBasicMaterial({ color: 0x7ddc6a, transparent: true, opacity: 0.9 }),
+      );
+      arc.rotation.x = -Math.PI / 2;
+      const pivot = new THREE.Group();
+      pivot.add(arc);
+      pivot.position.copy(racer.position).setY(racer.position.y + 0.8);
+      addEffect(pivot, 0.35, (e, t) => {
+        e.mesh.position.copy(racer.position).setY(racer.position.y + 0.8);
+        e.mesh.rotation.y = racer.heading + t * Math.PI * 2;
+        arc.material.opacity = 0.9 * (1 - t);
+      });
+      sound?.play('swipe');
+    }
+
+    if (item === 'roarWave') {
+      for (const r of racers) {
+        if (r === racer || r.respawnTimer > 0) continue;
+        const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
+        const d = to.length();
+        if (d < ROAR_RANGE && d > 0.01) {
+          const strength = 18 * (1 - d / ROAR_RANGE);
+          to.normalize();
+          if (d < 6) {
+            if (hitRacer(r, to.clone().multiplyScalar(strength))) sound?.play('hit');
+          } else if (r.invuln <= 0) {
+            r.push.addScaledVector(to, strength);
+            r.speed *= 0.6;
+          }
+        }
+      }
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.8, 1.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0x6ac7ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(racer.position).setY(racer.position.y + 0.3);
+      addEffect(ring, 0.5, (e, t) => {
+        e.mesh.scale.setScalar(1 + t * ROAR_RANGE);
+        e.mesh.material.opacity = 0.8 * (1 - t);
+      });
+      sound?.play('roar');
+    }
+
+    if (item === 'speedMeteor') {
+      giveBoost(racer, METEOR_TIME, 'meteor');
+      racer.boost = METEOR_TIME;
+      racer.boostKind = 'meteor';
+      if (!meteors.has(racer)) {
+        const m = meteorTemplate.clone();
+        scene.add(m);
+        meteors.set(racer, m);
+      }
+      sound?.play('boost');
+    }
+    return true;
   }
 
-  function explode(egg, position) {
-    world.removeBody(egg.body);
-    scene.remove(egg.mesh);
-    // Placeholder blast: an orange sphere that grows and fades. B can replace with particles.
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.8 }),
-    );
-    mesh.position.copy(position);
-    scene.add(mesh);
-    blasts.push({ mesh, age: 0 });
+  function findTargetAhead(racer, racers, fwd) {
+    let best = null;
+    let bestD = 45;
+    for (const r of racers) {
+      if (r === racer || r.respawnTimer > 0) continue;
+      const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
+      const d = to.length();
+      if (d > 4 && d < bestD && to.dot(fwd) / d > 0.9) {
+        best = r;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  function rollItem(place) {
+    const w = ODDS[Math.min(place, ODDS.length) - 1];
+    let roll = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < w.length; i++) {
+      roll -= w[i];
+      if (roll < 0) return ITEMS[i];
+    }
+    return ITEMS[0];
   }
 
   return {
     useItem,
-    update(dt, racers) {
-      // Boxes spin and give an item to whoever touches them.
-      for (const box of boxes) {
-        box.mesh.rotation.y += dt * 1.5;
-        box.mesh.rotation.x += dt * 0.7;
+    /** Meteor ram: called by the race for racers that bumped. */
+    ram(a, b) {
+      for (const [att, vic] of [[a, b], [b, a]]) {
+        if (att.boostKind === 'meteor' && att.boost > 0) {
+          const away = new THREE.Vector3().subVectors(vic.position, att.position).setY(0).normalize().multiplyScalar(10);
+          if (hitRacer(vic, away)) sound?.play('hit');
+        }
+      }
+    },
+    reset() {
+      for (const e of eggs) {
+        world.removeBody(e.body);
+        scene.remove(e.mesh);
+      }
+      eggs.length = 0;
+      for (const e of effects) scene.remove(e.mesh);
+      effects.length = 0;
+      for (const m of meteors.values()) scene.remove(m);
+      meteors.clear();
+      for (const b of boxes) {
+        b.cooldown = 0;
+        b.holder.visible = true;
+      }
+    },
+    /** placeOf(racer) gives the race position, for catch-up item odds. */
+    update(dt, time, racers, placeOf) {
+      // Boxes bob and spin, and give an item to whoever touches them.
+      for (const [i, box] of boxes.entries()) {
+        box.holder.rotation.y += dt * 1.5;
+        box.holder.rotation.x = Math.sin(time * 1.3 + i) * 0.3;
+        box.holder.position.y = data.itemSpots[i].y + Math.sin(time * 2 + i) * 0.2;
         if (box.cooldown > 0) {
           box.cooldown -= dt;
-          box.mesh.visible = box.cooldown <= 0;
+          box.holder.visible = box.cooldown <= 0;
           continue;
         }
         for (const r of racers) {
-          if (r.position.distanceTo(box.mesh.position) < 2.2) {
+          if (r.respawnTimer > 0) continue;
+          if (r.position.distanceTo(box.holder.position) < 2.4) {
             box.cooldown = RESPAWN;
-            box.mesh.visible = false;
-            if (!r.item) r.item = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+            box.holder.visible = false;
+            if (!r.item) {
+              r.item = rollItem(placeOf(r));
+              r.itemHeld = 0;
+              if (r.isPlayer) sound?.play('item');
+            }
             break;
           }
         }
       }
+      for (const r of racers) if (r.item) r.itemHeld += dt;
 
       world.step(1 / 60, dt, 3);
 
@@ -107,27 +304,40 @@ export function createItems(scene, track) {
         egg.age += dt;
         egg.mesh.position.copy(egg.body.position);
         egg.mesh.quaternion.copy(egg.body.quaternion);
+        const p = egg.mesh.position;
         const victim = racers.find(
-          (r) => r !== egg.owner && r.position.distanceTo(egg.mesh.position) < HIT_RADIUS + 1,
+          (r) => r !== egg.owner && r.respawnTimer <= 0 && p.y - r.position.y < 2.6 &&
+            Math.hypot(r.position.x - p.x, r.position.z - p.z) < 2,
         );
-        if (victim || egg.age > EGG_LIFE) {
-          if (victim) victim.stun = tuning.stunTime;
-          explode(egg, egg.mesh.position);
+        if (victim || (egg.landed && egg.age > 0.2) || egg.age > EGG_LIFE) {
+          const at = egg.mesh.position.clone();
+          world.removeBody(egg.body);
+          scene.remove(egg.mesh);
           eggs.splice(i, 1);
+          blastAt(at, egg.owner, racers);
         }
       }
 
-      for (let i = blasts.length - 1; i >= 0; i--) {
-        const b = blasts[i];
-        b.age += dt;
-        b.mesh.scale.setScalar(1 + b.age * 10);
-        b.mesh.material.opacity = Math.max(0, 0.8 - b.age * 2);
-        if (b.age > 0.4) {
-          scene.remove(b.mesh);
-          b.mesh.geometry.dispose();
-          b.mesh.material.dispose();
-          blasts.splice(i, 1);
+      for (let i = effects.length - 1; i >= 0; i--) {
+        const e = effects[i];
+        e.age += dt;
+        e.update(e, Math.min(1, e.age / e.life));
+        if (e.age >= e.life) {
+          scene.remove(e.mesh);
+          effects.splice(i, 1);
         }
+      }
+
+      // Meteor visual: a burning rock spinning above the boosting racer.
+      for (const [r, m] of meteors) {
+        if (r.boostKind !== 'meteor' || r.boost <= 0 || r.respawnTimer > 0) {
+          scene.remove(m);
+          meteors.delete(r);
+          continue;
+        }
+        m.position.copy(r.position).setY(r.position.y + 3.2);
+        m.rotation.x += dt * 6;
+        m.rotation.y += dt * 4;
       }
     },
   };

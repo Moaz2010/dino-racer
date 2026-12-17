@@ -1,0 +1,252 @@
+/* OWNER: C (gameplay). HUD and menus. */
+:root {
+  --g-accent: #ff9a2e;
+  --g-panel: rgba(12, 16, 24, 0.62);
+  --g-text: #fff;
+}
+
+.g-layer [hidden] {
+  display: none !important;
+}
+
+.g-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--g-text);
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  user-select: none;
+}
+
+.g-panel {
+  background: var(--g-panel);
+  border-radius: 10px;
+  padding: 10px 14px;
+  backdrop-filter: blur(4px);
+}
+
+/* ---- In-race HUD */
+.g-laps {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  min-width: 170px;
+  font-weight: 700;
+}
+.g-laps .big {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+.g-label {
+  color: var(--g-accent);
+  font-size: 12px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+.g-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.g-pos {
+  position: absolute;
+  top: 92px;
+  right: 18px;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.g-pos small {
+  font-size: 24px;
+  opacity: 0.8;
+}
+
+.g-item {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 150px;
+  text-align: center;
+}
+.g-item .slot {
+  height: 54px;
+  margin: 6px auto 4px;
+  width: 54px;
+  border-radius: 12px;
+  border: 3px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.08);
+  transition: transform 0.15s;
+}
+.g-item.has .slot {
+  transform: scale(1.08);
+  border-color: #fff;
+}
+.g-item .name {
+  font-weight: 800;
+  font-size: 15px;
+}
+.g-item .hint {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.g-speed {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  width: 190px;
+  text-align: right;
+}
+.g-speed .num {
+  font-size: 40px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.g-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.g-bar > div {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #ffd23f, var(--g-accent), #ff4a1a);
+}
+.g-drift > div {
+  background: #4fb3ff;
+}
+
+.g-center {
+  position: absolute;
+  top: 32%;
+  width: 100%;
+  text-align: center;
+  font-size: 56px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+.g-center.pop {
+  animation: g-pop 0.35s ease-out;
+}
+@keyframes g-pop {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.g-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+/* ---- Menus */
+.g-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(10, 14, 22, 0.45), rgba(10, 14, 22, 0.85));
+  pointer-events: auto;
+}
+.g-card {
+  background: rgba(14, 19, 28, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 28px 32px;
+  min-width: 320px;
+  max-width: min(560px, 90vw);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.g-title {
+  font-size: 54px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  margin: 0;
+  color: var(--g-accent);
+  text-shadow: 0 3px 0 #8a3b12;
+}
+.g-sub {
+  margin: 4px 0 20px;
+  opacity: 0.8;
+}
+.g-card h2 {
+  margin: 0 0 14px;
+  font-size: 30px;
+  font-weight: 900;
+}
+.g-btns {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.g-btn {
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  padding: 11px 22px;
+  border-radius: 10px;
+  border: 0;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.g-btn.primary {
+  background: var(--g-accent);
+  color: #20120a;
+}
+.g-btn:hover {
+  filter: brightness(1.15);
+}
+.g-small {
+  font-size: 13px;
+  opacity: 0.85;
+  line-height: 1.6;
+}
+.g-small ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.g-keys td {
+  padding: 2px 14px 2px 0;
+}
+.g-keys td:first-child {
+  font-weight: 800;
+  color: var(--g-accent);
+}
+.g-results {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.g-results th,
+.g-results td {
+  text-align: left;
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.g-results th {
+  color: var(--g-accent);
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.g-results tr.me td {
+  font-weight: 900;
+  color: #ffd23f;
+}

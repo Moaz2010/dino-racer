@@ -23,6 +23,9 @@ export const input = {
   get right() {
     return keys.has('KeyD') || keys.has('ArrowRight');
   },
+  get drift() {
+    return keys.has('ShiftLeft') || keys.has('ShiftRight');
+  },
   /** True only on the first frame the key goes down (use for items, menus). */
   consume(code) {
     if (pressedOnce.has(code)) {
