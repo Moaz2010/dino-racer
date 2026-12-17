@@ -76,18 +76,30 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
 
     /** Back to the start track: 8 straight cells + `startPieces` random pieces + finish. */
     reset(rand = random) {
-      course.cells = [];
-      course.placed = [];
-      appendRaw(course, START_PIECE);
-      for (let i = 0; i < startPieces; i++) {
-        const fits = PIECES.filter((p) => plan(course, p.id));
-        const pick = fits[Math.floor(rand() * fits.length)];
-        if (!pick) break;
-        const cells = plan(course, pick.id);
-        course.cells.pop(); // old finish cell
-        course.placed.push({ id: pick.id, firstCell: course.cells.length, count: cells.length - 1 });
-        course.cells.push(...cells);
+      // A long start track can box itself in, so try a few random tracks and keep the first that fits every
+      // piece (or the longest one).
+      let best = null;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        course.cells = [];
+        course.placed = [];
+        appendRaw(course, START_PIECE);
+        let lastId = null;
+        for (let i = 0; i < startPieces; i++) {
+          // Never the same corner piece twice in a row: the track flows instead of spiralling.
+          const fits = PIECES.filter((p) => plan(course, p.id) && !(p.id === lastId && p.id !== 'straight'));
+          const pick = fits[Math.floor(rand() * fits.length)];
+          if (!pick) break;
+          const cells = plan(course, pick.id);
+          course.cells.pop(); // old finish cell
+          course.placed.push({ id: pick.id, firstCell: course.cells.length, count: cells.length - 1 });
+          course.cells.push(...cells);
+          lastId = pick.id;
+        }
+        if (!best || course.placed.length > best.placed.length) best = { cells: course.cells, placed: course.placed };
+        if (course.placed.length >= startPieces + 1) break;
       }
+      course.cells = best.cells;
+      course.placed = best.placed;
       rebuild(course);
     },
 
@@ -337,6 +349,8 @@ function rebuild(course) {
   group.add(buildPath(samples));
   group.add(buildFinish(last));
   group.add(buildStartLine(samples[PER_CELL]));
+  group.add(buildGate(samples[PER_CELL], 'START', '#ffc25a'));
+  group.add(buildGate(samples[samples.length - 1 - PER_CELL / 2], 'FINISH', '#ffffff'));
   course.cellLines = buildCellLines(cells);
   group.add(course.cellLines);
   course.floor = buildLavaFloor(group, samples);
@@ -345,84 +359,153 @@ function rebuild(course) {
 // ---------------------------------------------------------------- visuals
 
 let stoneTexture = null;
-/** Canvas texture: cobblestones with dark mortar, darker rock along both edges. Made once. */
+/**
+ * Canvas texture: big warm sandstone flagstones (4 across the path) with thin dark joints, a soft bevel on
+ * every stone and a dark basalt kerb along both edges, so the path reads clearly against the lava. Made once.
+ */
 function getStoneTexture() {
   if (stoneTexture) return stoneTexture;
+  const S = 512;
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = S;
   const g = c.getContext('2d');
-  g.fillStyle = '#3b332d'; // mortar
-  g.fillRect(0, 0, 256, 256);
-  let seed = 7;
+  let seed = 11;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let row = 0; row < 8; row++) {
-    const shift = row % 2 ? 16 : 0;
-    for (let col = -1; col < 8; col++) {
-      const v = 120 + rand() * 50;
-      g.fillStyle = `rgb(${v + 12},${v + 2},${v - 14})`; // warm grey-brown (no red, blue, yellow or green)
-      g.beginPath();
-      g.roundRect(col * 32 + shift + 2, row * 32 + 2, 28, 28, 7);
-      g.fill();
+  g.fillStyle = '#5a4536'; // joints
+  g.fillRect(0, 0, S, S);
+  const KERB = 30; // px of dark kerb on each side
+  const inner = S - KERB * 2;
+  const rows = 4;
+  const rowH = S / rows;
+  for (let row = 0; row < rows; row++) {
+    // Stones of random width per row (a running bond, never a grid).
+    let x = KERB - (row % 2 ? inner / 8 : 0);
+    while (x < S - KERB) {
+      const w = inner / 4 * (0.75 + rand() * 0.6);
+      const x0 = Math.max(KERB, x) + 4;
+      const x1 = Math.min(S - KERB, x + w) - 4;
+      const y0 = row * rowH + 4;
+      const y1 = row * rowH + rowH - 4;
+      if (x1 - x0 > 12) {
+        const v = rand();
+        const base = [214 + v * 22, 184 + v * 20, 140 + v * 18]; // sandstone, slightly varied
+        const grd = g.createLinearGradient(x0, y0, x1, y1);
+        grd.addColorStop(0, `rgb(${base[0] + 14},${base[1] + 12},${base[2] + 10})`);
+        grd.addColorStop(1, `rgb(${base[0] - 22},${base[1] - 24},${base[2] - 24})`);
+        g.fillStyle = grd;
+        g.beginPath();
+        g.roundRect(x0, y0, x1 - x0, y1 - y0, 14);
+        g.fill();
+        // A few speckles and one crack line so the stone is not flat plastic.
+        g.fillStyle = 'rgba(90,60,40,0.10)';
+        for (let k = 0; k < 14; k++) g.fillRect(x0 + rand() * (x1 - x0), y0 + rand() * (y1 - y0), 3, 3);
+        if (rand() < 0.35) {
+          g.strokeStyle = 'rgba(80,55,40,0.25)';
+          g.lineWidth = 2;
+          g.beginPath();
+          const cx = x0 + rand() * (x1 - x0);
+          g.moveTo(cx, y0 + 6);
+          g.lineTo(cx + (rand() - 0.5) * 30, (y0 + y1) / 2);
+          g.lineTo(cx + (rand() - 0.5) * 40, y1 - 8);
+          g.stroke();
+        }
+      }
+      x += w;
     }
   }
-  const edge = g.createLinearGradient(0, 0, 256, 0); // dark rock edges
-  edge.addColorStop(0, 'rgba(25,18,14,0.95)');
-  edge.addColorStop(0.08, 'rgba(25,18,14,0)');
-  edge.addColorStop(0.92, 'rgba(25,18,14,0)');
-  edge.addColorStop(1, 'rgba(25,18,14,0.95)');
-  g.fillStyle = edge;
-  g.fillRect(0, 0, 256, 256);
+  // Basalt kerb along both edges, with a warm lit lip on the inside.
+  for (const [x0, dir] of [[0, 1], [S - KERB, -1]]) {
+    g.fillStyle = '#2a1d19';
+    g.fillRect(x0, 0, KERB, S);
+    g.fillStyle = 'rgba(255,170,90,0.35)';
+    g.fillRect(dir > 0 ? KERB - 5 : S - KERB, 0, 5, S);
+  }
   stoneTexture = new THREE.CanvasTexture(c);
   stoneTexture.wrapS = stoneTexture.wrapT = THREE.RepeatWrapping;
   stoneTexture.colorSpace = THREE.SRGBColorSpace;
-  stoneTexture.anisotropy = 4;
+  stoneTexture.anisotropy = 8;
   stoneTexture.userData.keep = true;
   return stoneTexture;
 }
 
-/** The stone path: top surface plus rock sides that drop into the lava. One mesh for the whole course. */
+let sideGlow = null;
+/** Vertical gradient for the rock walls: dark at the top, glowing lava orange where they meet the lava. */
+function getSideGlowTexture() {
+  if (sideGlow) return sideGlow;
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 64);
+  grd.addColorStop(0, '#000000');
+  grd.addColorStop(0.45, '#1a0400');
+  grd.addColorStop(0.8, '#ff5a10');
+  grd.addColorStop(1, '#ffb040');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 4, 64);
+  sideGlow = new THREE.CanvasTexture(c);
+  sideGlow.colorSpace = THREE.SRGBColorSpace;
+  sideGlow.userData.keep = true;
+  return sideGlow;
+}
+
+/** The stone path: top surface plus rock walls that drop into the lava (glowing at the bottom). */
 function buildPath(samples) {
-  const pos = [];
-  const uv = [];
-  const idx = [];
+  const top = { pos: [], uv: [], idx: [] };
+  const wall = { pos: [], uv: [], idx: [] };
   const l = new THREE.Vector3();
   const r = new THREE.Vector3();
+  const lb = new THREE.Vector3();
+  const rb = new THREE.Vector3();
   let dist = 0;
   samples.forEach((s, i) => {
     if (i > 0) dist += s.pos.distanceTo(samples[i - 1].pos);
     l.copy(s.pos).addScaledVector(s.side, -HALF);
     r.copy(s.pos).addScaledVector(s.side, HALF);
+    lb.copy(l).addScaledVector(s.side, -0.9);
+    rb.copy(r).addScaledVector(s.side, 0.9);
     const v = dist / (HALF * 2);
-    const base = pos.length / 3;
-    // top left, top right, bottom left (wider: the rock flares out), bottom right
-    pos.push(l.x, PATH_Y, l.z, r.x, PATH_Y, r.z);
-    l.addScaledVector(s.side, -0.8);
-    r.addScaledVector(s.side, 0.8);
-    pos.push(l.x, LAVA_Y - 0.6, l.z, r.x, LAVA_Y - 0.6, r.z);
-    uv.push(0.04, v, 0.96, v, 0, v, 1, v);
+    const t0 = top.pos.length / 3;
+    top.pos.push(l.x, PATH_Y, l.z, r.x, PATH_Y, r.z);
+    top.uv.push(0, v, 1, v);
+    if (i > 0) top.idx.push(t0 - 2, t0 - 1, t0, t0 - 1, t0 + 1, t0);
+    // walls: left top, left bottom, right top, right bottom
+    const w0 = wall.pos.length / 3;
+    const wy = LAVA_Y - 0.4;
+    wall.pos.push(l.x, PATH_Y, l.z, lb.x, wy, lb.z, r.x, PATH_Y, r.z, rb.x, wy, rb.z);
+    const u = dist / 4;
+    wall.uv.push(u, 0, u, 1, u, 0, u, 1);
     if (i > 0) {
-      const p = base - 4;
-      idx.push(p, p + 1, base, p + 1, base + 1, base); // top (faces up)
-      idx.push(p + 2, p, base + 2, p, base, base + 2); // left side
-      idx.push(p + 1, p + 3, base + 1, p + 3, base + 3, base + 1); // right side
+      const p = w0 - 4;
+      wall.idx.push(p + 1, p, w0 + 1, p, w0, w0 + 1); // left wall faces outwards
+      wall.idx.push(p + 2, p + 3, w0 + 2, p + 3, w0 + 3, w0 + 2); // right wall
     }
   });
   // Close the start and the end of the path with rock caps.
   const n = samples.length;
-  idx.push(0, 2, 1, 1, 2, 3);
+  wall.idx.push(0, 2, 1, 2, 3, 1);
   const e = (n - 1) * 4;
-  idx.push(e, e + 1, e + 2, e + 1, e + 3, e + 2);
+  wall.idx.push(e, e + 1, e + 2, e + 1, e + 3, e + 2);
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: getStoneTexture(), roughness: 0.9, side: THREE.DoubleSide }));
-  mesh.receiveShadow = true;
-  mesh.castShadow = true;
-  mesh.name = 'path';
-  return mesh;
+  const make = (d) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
+    geo.setIndex(d.idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const group = new THREE.Group();
+  group.name = 'path';
+  const surface = new THREE.Mesh(make(top), new THREE.MeshStandardMaterial({ map: getStoneTexture(), roughness: 0.85, metalness: 0 }));
+  surface.receiveShadow = true;
+  const walls = new THREE.Mesh(
+    make(wall),
+    new THREE.MeshStandardMaterial({ color: 0x2a1e1a, roughness: 0.95, emissive: 0xffffff, emissiveMap: getSideGlowTexture(), emissiveIntensity: 2.2, side: THREE.DoubleSide }),
+  );
+  walls.castShadow = true;
+  group.add(surface, walls);
+  return group;
 }
 
 let checkerTexture = null;
@@ -467,6 +550,48 @@ function buildStartLine(s) {
   return mesh;
 }
 
+/** A gate over the road: two basalt pillars with glowing braziers and a banner (START or FINISH). */
+function buildGate(s, text, color) {
+  const gate = new THREE.Group();
+  gate.name = `gate_${text.toLowerCase()}`;
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2e211c, roughness: 0.85, flatShading: true });
+  const fireMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.3, 0.3) }); // > 1: blooms
+  const h = 6.5;
+  for (const sx of [-1, 1]) {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, h, 7), pillarMat);
+    pillar.position.set(sx * (HALF + 0.9), h / 2, 0);
+    pillar.castShadow = true;
+    const fire = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), fireMat);
+    fire.position.set(sx * (HALF + 0.9), h + 0.4, 0);
+    gate.add(pillar, fire);
+  }
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 64;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 32; i++) {
+    g.fillStyle = i % 2 ? '#1a110e' : '#f6ead2';
+    g.fillRect(i * 16, 0, 16, 8);
+    g.fillRect(i * 16 + 8, 56, 16, 8);
+  }
+  g.fillStyle = '#1a110e';
+  g.fillRect(0, 8, 512, 48);
+  g.font = '900 40px "Lilita One", system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = color;
+  g.fillText(text, 256, 33);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 1.8, 1.4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  banner.position.y = h - 0.6;
+  banner.rotation.x = -0.5; // tilted towards the high race camera so it reads from above
+  gate.add(banner);
+  gate.position.copy(s.pos);
+  gate.rotation.y = s.heading;
+  return gate;
+}
+
 /** Thin outline of every cell (hidden by default; the preview has a toggle). */
 function buildCellLines(cells) {
   const pts = [];
@@ -504,7 +629,7 @@ function buildLavaFloor(group, samples) {
     position: centre,
     y: LAVA_Y,
     light: false,
-    scale: [sizeX / 30, sizeZ / 30], // the same pattern size however big the floor is
+    scale: [sizeX / 9, sizeZ / 9], // about one crust plate per 9 m, however big the floor is
     segments: [Math.ceil(sizeX / 6), Math.ceil(sizeZ / 6)],
   });
 }

@@ -20,10 +20,16 @@ const fragmentShader = /* glsl */ `
   uniform float uFlowSpeed;
   uniform vec3 uHot;
   uniform vec3 uCool;
+  uniform vec3 uCrust;
   uniform vec2 uScale;
+  uniform float uGlow;
   varying vec2 vUv;
 
-  // Cheap value noise (no texture needed).
+  // Cheap hash and value noise (no texture needed).
+  vec2 hash2(vec2 p) {
+    p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+    return fract(sin(p) * 43758.5453);
+  }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -33,17 +39,58 @@ const fragmentShader = /* glsl */ `
   }
   float fbm(vec2 p) {
     float v = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
+    for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
     return v;
   }
 
+  // Voronoi: x = distance to the nearest cell centre, y = distance to the cell border (crack), z = cell id.
+  vec3 voronoi(vec2 x, float t) {
+    vec2 n = floor(x), f = fract(x);
+    vec2 mg, mr;
+    float md = 8.0;
+    for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = hash2(n + g);
+      o = 0.5 + 0.38 * sin(t * 0.35 + 6.2831 * o); // plates drift a little
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md) { md = d; mr = r; mg = g; }
+    }
+    float border = 8.0;
+    for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = mg + vec2(float(i), float(j));
+      vec2 o = hash2(n + g);
+      o = 0.5 + 0.38 * sin(t * 0.35 + 6.2831 * o);
+      vec2 r = g + o - f;
+      if (dot(mr - r, mr - r) > 0.00001) border = min(border, dot(0.5 * (mr + r), normalize(r - mr)));
+    }
+    return vec3(sqrt(md), border, hash(n + mg));
+  }
+
   void main() {
-    vec2 uv = vUv * uScale;               // how many noise tiles across the plane
-    uv.x -= uTime * uFlowSpeed;            // flow along the strip
-    float n = fbm(uv + fbm(uv + uTime * 0.2));
-    float glow = smoothstep(0.35, 0.75, n);
-    vec3 color = mix(uCool, uHot, glow);
-    color += pow(glow, 6.0) * vec3(1.0, 0.9, 0.4); // bright cracks
+    vec2 uv = vUv * uScale;               // about one crust plate per 7 m
+    uv.x -= uTime * uFlowSpeed;            // the whole crust creeps along slowly
+    vec2 warp = vec2(fbm(uv * 0.6 + uTime * 0.05), fbm(uv * 0.6 + 4.7 - uTime * 0.04)) - 0.5;
+    vec3 v = voronoi(uv + warp * 0.9, uTime);
+
+    // Hot regions breathe slowly; there the cracks open wider and the crust glows from below.
+    float heat = smoothstep(0.35, 0.8, fbm(uv * 0.35 + vec2(uTime * 0.07, -uTime * 0.05)));
+    float pulse = 0.85 + 0.15 * sin(uTime * 1.3 + v.z * 6.28);
+    float width = mix(0.018, 0.075, heat);
+    float crack = 1.0 - smoothstep(0.0, width, v.y);
+    float core = 1.0 - smoothstep(0.0, width * 0.35, v.y);
+
+    // Dark basalt crust with a faint warm rim near the cracks.
+    float grain = fbm(uv * 3.0 + v.z * 10.0);
+    vec3 crust = uCrust * (0.7 + 0.6 * grain) * (0.8 + 0.4 * v.z);
+    crust += uCool * smoothstep(0.18, 0.0, v.y) * (0.12 + 0.5 * heat);
+    crust += uCool * heat * heat * 0.18 * (1.0 - smoothstep(0.0, 0.6, v.x));
+
+    vec3 glow = mix(uCool * (0.9 + heat), uHot * (1.2 + 1.6 * heat), core) * pulse * uGlow;
+    vec3 color = mix(crust, glow, crack);
+    color += uHot * core * heat * heat * 1.2 * uGlow; // white-hot seams in the hottest spots (these bloom)
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
   }
@@ -63,9 +110,11 @@ export function createLava(scene, { width = 30, depth = 6, position = new THREE.
     fragmentShader,
     uniforms: {
       uTime: { value: 0 },
-      uFlowSpeed: { value: 0.35 },
-      uHot: { value: new THREE.Color(0xffa020) },
-      uCool: { value: new THREE.Color(0x3a0500) },
+      uFlowSpeed: { value: 0.04 },
+      uHot: { value: new THREE.Color(1.0, 0.62, 0.16) },
+      uCool: { value: new THREE.Color(0.62, 0.07, 0.01) },
+      uCrust: { value: new THREE.Color(0.05, 0.032, 0.03) },
+      uGlow: { value: 1.0 },
       uScale: { value: new THREE.Vector2(...scale) },
     },
   });

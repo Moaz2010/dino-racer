@@ -29,7 +29,12 @@ function shared() {
     wood: keep(new THREE.MeshStandardMaterial({ color: 0x7a4f2a, roughness: 0.85, flatShading: true })),
     bone: keep(new THREE.MeshStandardMaterial({ color: 0xeee3c8, roughness: 0.6 })),
     rope: keep(new THREE.MeshStandardMaterial({ color: 0xc9b27a, roughness: 1 })),
-    tar: keep(new THREE.MeshStandardMaterial({ color: 0x14110f, roughness: 0.15, metalness: 0.2 })),
+    // Tar: a glossy purple-black pool with a brown sticky rim (the old pure black read as a hole in the road).
+    tar: keep(new THREE.MeshStandardMaterial({ color: 0x2e1f3a, roughness: 0.18, metalness: 0.1, emissive: 0x120818 })),
+    tarRim: keep(new THREE.MeshStandardMaterial({ color: 0x4a3226, roughness: 0.9 })),
+    tarBubble: keep(new THREE.MeshStandardMaterial({ color: 0x6d5687, roughness: 0.2, transparent: true, opacity: 0.9 })),
+    sphere: keep(new THREE.SphereGeometry(1, 14, 10)),
+    warnRing: keep(new THREE.RingGeometry(0.86, 1, 40)),
     shadow: keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })),
     steam: keep(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 1, depthWrite: false })),
     ventGlow: keep(new THREE.MeshBasicMaterial({ color: 0xff7a1a })),
@@ -230,6 +235,12 @@ function geyser({ period = 3, offset = 0 }) {
   column.position.y = 0;
   column.visible = false;
   object.add(column);
+  // Warning ring on the road: pulses faster and redder as the eruption gets close (the "warning bubble").
+  const warnMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const warnRing = new THREE.Mesh(s.warnRing, warnMat);
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.position.y = 0.34;
+  object.add(warnRing);
 
   let erupting = false;
   return {
@@ -238,7 +249,9 @@ function geyser({ period = 3, offset = 0 }) {
       const p = phase(time, period, offset);
       erupting = p > 0.75;
       const warn = THREE.MathUtils.smoothstep(p, 0.45, 0.75);
-      glow.material.color.setRGB(0.4 + warn * 0.6, 0.15 + warn * 0.45, 0.05);
+      glow.material.color.setRGB(0.6 + warn * 2.4, 0.18 + warn * 0.9, 0.05); // over 1: blooms when hot
+      warnMat.opacity = warn * (0.5 + 0.5 * Math.sin(time * (6 + warn * 18)));
+      warnRing.scale.setScalar(2.2 + warn * 0.8);
       column.visible = erupting;
       if (erupting) {
         const k = Math.sin(((p - 0.75) / 0.25) * Math.PI); // grow then fade
@@ -256,28 +269,43 @@ function geyser({ period = 3, offset = 0 }) {
   };
 }
 
-/** Tar Pit: a sticky black puddle that slows you down. */
+/** Tar Pit: a sticky purple-black pool with a brown rim and slow bubbles that swell and pop. Slows you down. */
 function tar() {
   const s = shared();
   const object = new THREE.Group();
+  const rim = new THREE.Mesh(s.disc, s.tarRim);
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.04;
+  rim.scale.set(3.8, 4.6, 1);
+  rim.receiveShadow = true;
+  object.add(rim);
   const pool = new THREE.Mesh(s.disc, s.tar);
   pool.rotation.x = -Math.PI / 2;
-  pool.position.y = 0.05;
-  pool.scale.set(3.4, 4.2, 1);
+  pool.position.y = 0.07;
+  pool.scale.set(3.3, 4.1, 1);
   pool.receiveShadow = true;
   object.add(pool);
+  const shine = new THREE.Mesh(s.disc, new THREE.MeshBasicMaterial({ color: 0x9c86c0, transparent: true, opacity: 0.18, depthWrite: false }));
+  shine.rotation.x = -Math.PI / 2;
+  shine.position.set(-0.9, 0.08, -1.2);
+  shine.scale.set(1.2, 0.6, 1);
+  object.add(shine);
   const bubbles = [];
-  for (let i = 0; i < 4; i++) {
-    const b = new THREE.Mesh(s.disc, s.tar);
-    b.rotation.x = -Math.PI / 2;
-    b.position.set((i - 1.5) * 1.2, 0.08, (i % 2 ? 1 : -1) * 1.1);
+  for (let i = 0; i < 5; i++) {
+    const b = new THREE.Mesh(s.sphere, s.tarBubble);
+    b.position.set(Math.cos(i * 2.4) * 1.9, 0.08, Math.sin(i * 2.4) * 2.4);
+    b.scale.set(1, 0.6, 1);
     object.add(b);
     bubbles.push(b);
   }
   return {
     object,
     update(dt, time) {
-      bubbles.forEach((b, i) => b.scale.setScalar(0.2 + 0.25 * Math.abs(Math.sin(time * 1.7 + i * 1.3))));
+      bubbles.forEach((b, i) => {
+        const t = (time * 0.6 + i * 0.37) % 1; // grow, then pop
+        const r = t < 0.85 ? 0.15 + t * 0.55 : 0;
+        b.scale.set(r, r * 0.6, r);
+      });
     },
     hit(p) {
       const ex = p.x / 3.4;
