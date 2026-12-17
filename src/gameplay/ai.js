@@ -43,12 +43,23 @@ export function updateAIControls(racer, brain, dt, time, data, gap = 0) {
     return c;
   }
 
-  const look = 5 + Math.floor(Math.abs(racer.speed) * 0.28);
+  let look = 5 + Math.floor(Math.abs(racer.speed) * 0.28);
   const ai = racer.trackIndex;
   const nearGap = data.gaps.some((g) => g.start - ai > -2 && g.start - ai < 45);
-  const s = rl.at(brain.rlIndex + look);
   const wobble = nearGap ? 0 : Math.sin(time * 0.35 + brain.phase) * 1.0;
+  let s = rl.at(brain.rlIndex + look);
   target.copy(s.pos).addScaledVector(s.side, nearGap ? 0 : brain.lane + wobble);
+  // Never aim across the lava: if the straight line to the target leaves the path (cutting the inside of a tight
+  // corner, typical right after a slow respawn), aim closer. Play-test: AIs fell in at the same corner forever.
+  if (data.distanceToCentre) {
+    const edge = data.width / 2 - 0.8;
+    const cuts = () => [0.33, 0.66].some((t) => data.distanceToCentre(probe.lerpVectors(racer.position, target, t)) > edge);
+    while (look > 2 && cuts()) {
+      look -= 2;
+      s = rl.at(brain.rlIndex + look);
+      target.copy(s.pos).addScaledVector(s.side, nearGap ? 0 : (brain.lane + wobble) * 0.5);
+    }
+  }
 
   // Boost pad ahead and reachable: go for it.
   let aimed = false;

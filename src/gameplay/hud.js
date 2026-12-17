@@ -241,14 +241,18 @@ export function createHud(handlers) {
       count.classList.add('pop');
       countTimer = go ? 0.9 : 1;
     },
-    /** Banner sliding in from the left: "P1 RAPTOR IS OUT". */
-    knockout(r) {
+    /** Banner sliding in from the left (knockouts, build log). */
+    banner(html, color) {
       const el = document.createElement('div');
       el.className = 'g-banner';
-      el.style.setProperty('--c', r.color);
-      el.innerHTML = `<b>${esc(r.isHuman ? r.tagName : r.name)}</b> is out`;
+      el.style.setProperty('--c', color);
+      el.innerHTML = html;
       $('banners').appendChild(el);
       setTimeout(() => el.remove(), 2200);
+    },
+    /** "P1 IS OUT" */
+    knockout(r) {
+      this.banner(`<b>${esc(r.isHuman ? r.tagName : r.name)}</b> is out`, r.color);
     },
     /** slots: [{ color, device label or null, species name, twist, human }] */
     renderLobby(slots, itemsOn) {

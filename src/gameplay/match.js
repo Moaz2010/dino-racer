@@ -371,6 +371,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
 
   // The build view is high above the course: no fog up there, and the lava dims so the path stands out.
   function setBuildLook(on) {
+    if (post?.bloom) post.bloom.strength = on ? 0.3 : 0.6;
     if (scene.fog) {
       scene.fog.near = on ? 3000 : 140;
       scene.fog.far = on ? 6000 : 420;
@@ -583,7 +584,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     if (b.turn !== before) {
       const last = b.log.at(-1);
       if (last) {
-        hud.message(`${last.racer.name}: ${last.card.name}`, 1.2, last.racer.color);
+        hud.banner(`${last.racer.name}: <b>${last.card.name}</b>`, last.racer.color);
         if (last.at) {
           fx.sparks(last.at, last.racer.color, 30, 12);
           fx.shockwave(last.at, last.racer.color, 14, 0.5);
