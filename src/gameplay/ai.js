@@ -1,41 +1,84 @@
-// OWNER: C (gameplay). AI racers fill in the same controls as the keyboard.
-// They follow the racing line with a personal lane and a slow wobble (variation), keep off the walls,
-// get mild rubber-banding (a bit faster when far behind the player, a bit slower when far ahead),
-// and respawn if they get stuck.
+// OWNER: C (gameplay). AI racers fill in the same controls as a keyboard or gamepad.
+// They follow the racing line with a personal lane and a slow wobble, stay on the road (leaving it means falling),
+// steer around tar, bone piles, lava and geyser vents, aim for boost pads, line up straight for the canyon jump,
+// shove rivals that come close, use their weapons, and back out when stuck.
 import * as THREE from 'three';
 import { tuning } from './racer.js';
 
 const target = new THREE.Vector3();
+const probe = new THREE.Vector3();
+/** Corner speeds (m/s) the AI slows to: gentle bends .. sharp corners and S-bends. */
+export const AI_CORNER = { fast: 30, slow: 17 };
+const AVOID = new Set(['tar', 'bones', 'geyser', 'lava', 'stomper']);
 
-export function createAIBrain({ skill = 0.85, lane = 0, phase = Math.random() * 10 } = {}) {
-  return { skill, lane, phase, rlIndex: -1, stuck: 0, controls: { throttle: 0, steer: 0, drift: false } };
+export function createAIBrain({ skill = 0.9, lane = 0, phase = Math.random() * 10 } = {}) {
+  return { skill, lane, phase, rlIndex: -1, stuck: 0, reverse: 0, controls: { throttle: 0, steer: 0, drift: false } };
 }
 
-/** gap: how many path samples the player is ahead of this AI (negative = AI ahead). */
-export function updateAIControls(racer, brain, dt, time, data, gap) {
+/** Is a point bad to drive through (static hazard nearby or off the road)? */
+function bad(data, p, i) {
+  if (Math.abs(data.centre.lateral(p, i)) > data.width / 2 - 1.6) return true;
+  if (data.lava?.contains(p)) return true;
+  for (const o of data.obstacles) {
+    if (!AVOID.has(o.type)) continue;
+    const r = o.type === 'bones' ? 4.2 : o.type === 'stomper' ? 0 : 3.6;
+    if (r && Math.hypot(o.position.x - p.x, o.position.z - p.z) < r) return true;
+  }
+  const hz = data.hazardsAt?.(p, []);
+  return !!hz?.some((e) => e.type === 'wall' || e.type === 'slow' || e.type === 'lava');
+}
+
+/** gap: metres the race leader is ahead of this AI (0 when this AI leads). */
+export function updateAIControls(racer, brain, dt, time, data, gap = 0) {
   const c = brain.controls;
   const rl = data.racingLine;
   brain.rlIndex = rl.nearest(racer.position, brain.rlIndex);
 
-  // Look further ahead when faster.
-  const look = 6 + Math.floor(Math.abs(racer.speed) * 0.3);
-  const s = rl.at(brain.rlIndex + look);
-  const wobble = Math.sin(time * 0.35 + brain.phase) * 1.2;
-  target.copy(s.pos).addScaledVector(s.side, brain.lane + wobble);
+  // Backing out after getting stuck.
+  if (brain.reverse > 0) {
+    brain.reverse -= dt;
+    c.throttle = -1;
+    c.steer = brain.reverseSteer;
+    c.drift = false;
+    return c;
+  }
 
-  // Steer around lava: try a lane further right or left until the target is off the lava.
-  if (data.lava?.contains(target)) {
-    for (const shift of [4, -4, 7, -7]) {
-      target.addScaledVector(s.side, shift);
-      if (!data.lava.contains(target)) break;
-      target.addScaledVector(s.side, -shift);
+  const look = 5 + Math.floor(Math.abs(racer.speed) * 0.28);
+  const ai = racer.trackIndex;
+  const nearGap = data.gaps.some((g) => g.start - ai > -2 && g.start - ai < 45);
+  const s = rl.at(brain.rlIndex + look);
+  const wobble = nearGap ? 0 : Math.sin(time * 0.35 + brain.phase) * 1.0;
+  target.copy(s.pos).addScaledVector(s.side, nearGap ? 0 : brain.lane + wobble);
+
+  // Boost pad ahead and reachable: go for it.
+  let aimed = false;
+  for (const o of data.obstacles) {
+    if (o.type !== 'boostpad') continue;
+    const ahead = o.index - ai;
+    if (ahead > 3 && ahead < 22) {
+      target.copy(o.position);
+      aimed = true;
+      break;
     }
   }
 
-  // Keep the target inside the road (wall avoidance).
-  const ci = data.centre.nearest(target, racer.trackIndex);
+  // Dodge static hazards: test the target and a point half way, shift sideways until both are clear.
+  if (!aimed && !nearGap) {
+    const mid = data.centre.at(ai + Math.round(look / 2));
+    const base = target.clone();
+    const side = s.side;
+    for (const shift of [0, 3, -3, 5.5, -5.5]) {
+      target.copy(base).addScaledVector(side, shift);
+      probe.copy(mid.pos).addScaledVector(side, data.centre.lateral(target, data.centre.nearest(target, ai)));
+      const ti = data.centre.nearest(target, ai);
+      if (!bad(data, target, ti) && !bad(data, probe, ai + Math.round(look / 2))) break;
+    }
+  }
+
+  // Keep the target well inside the road (the edge is a drop).
+  const ci = data.centre.nearest(target, ai);
   const lat = data.centre.lateral(target, ci);
-  const maxLat = data.width / 2 - 1.5;
+  const maxLat = data.width / 2 - 2;
   if (Math.abs(lat) > maxLat) target.addScaledVector(data.centre.at(ci).side, Math.sign(lat) * maxLat - lat);
 
   const dx = target.x - racer.position.x;
@@ -43,28 +86,75 @@ export function updateAIControls(racer, brain, dt, time, data, gap) {
   let diff = Math.atan2(-dx, -dz) - racer.heading;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // wrap to -PI..PI
 
+  // Also correct for sideways slide drifting us towards the edge.
+  const myLat = data.centre.lateral(racer.position, ai);
+  const edge = Math.abs(myLat) / (data.width / 2);
   c.steer = THREE.MathUtils.clamp(diff * 3, -1, 1);
-  c.throttle = Math.abs(diff) > 0.7 ? 0.35 : 1;
+  c.throttle = Math.abs(diff) > 0.75 ? 0.2 : edge > 0.8 && Math.abs(diff) > 0.3 ? 0.5 : 1;
+
+  // Brake for corners: how much does the road turn in the next stretch? (B's corners are tight quarter circles.)
+  let turnAhead = 0;
+  const reach = 8 + Math.floor(Math.max(0, racer.speed) * 0.45);
+  for (let k = 2; k <= reach; k += 2) {
+    let dh = data.centre.heading(ai + k) - data.centre.heading(ai);
+    dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh)));
+    turnAhead = Math.max(turnAhead, dh);
+  }
+  const cornerSpeed = turnAhead > 0.25 ? THREE.MathUtils.lerp(AI_CORNER.fast, AI_CORNER.slow, Math.min(1, (turnAhead - 0.25) / 1.1)) : Infinity;
+  if (racer.speed > cornerSpeed + 3) c.throttle = -1;
+  else if (racer.speed > cornerSpeed) c.throttle = 0;
+  if (nearGap) c.throttle = 1;
   c.drift = false;
 
-  // Mild rubber-banding: +-8% top speed at most.
-  const band = THREE.MathUtils.clamp(gap * 0.0012, -0.08, 0.08);
+  // Catch-up: faster when behind the leader (up to +15% at 20 m), so the pack stays on the shared screen.
+  const band = THREE.MathUtils.clamp(gap * 0.0075, 0, 0.15);
   racer.speedScale = brain.skill * (1 + band);
 
-  // Stuck (against something, or facing the wrong way)? Respawn after a while.
-  if (Math.abs(racer.speed) < 2 && racer.stun <= 0 && racer.respawnTimer <= 0) brain.stuck += dt;
+  // Stuck (against a bone pile, or facing the wrong way)? Back out for a moment.
+  if (Math.abs(racer.speed) < 2 && racer.stun <= 0 && racer.sink <= 0) brain.stuck += dt;
   else brain.stuck = 0;
+  if (brain.stuck > 1.2) {
+    brain.stuck = 0;
+    brain.reverse = 0.7;
+    brain.reverseSteer = -Math.sign(diff || 1);
+  }
   return c;
 }
 
-/** Should the AI use its item right now? Simple rules per item. */
+/**
+ * Should the AI shove now? Not in the first moments of the race (no grid wipe-outs). Then: when the shove would
+ * push a rival off the edge of the path, or a rival blocks it just ahead. A small chance per second keeps it
+ * from firing the instant anyone is in range.
+ */
+export function aiWantsShove(racer, racers, data, dt, raceTime) {
+  if (racer.shoveCooldown > 0 || racer.stun > 0 || raceTime < 2.5) return false;
+  const reach = tuning.shoveRange * (racer.species.shoveReach || 1);
+  const fwd = racer.forward(new THREE.Vector3());
+  for (const r of racers) {
+    if (r === racer || r.out || r.sink > 0 || r.ghost > 0) continue;
+    const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
+    const dist = to.length();
+    if (dist > reach || dist < 0.01) continue;
+    to.normalize();
+    // Where would the shove leave them? (push decays at the grip rate: travel = speed / grip)
+    const travel = (tuning.shoveForce * (racer.mass / r.mass)) / tuning.grip;
+    const side = data.centre.at(r.trackIndex).side;
+    const lat = data.centre.lateral(r.position, r.trackIndex) + to.dot(side) * travel;
+    const offEdge = Math.abs(lat) > data.width / 2;
+    const blocking = to.dot(fwd) > 0.8 && dist < 4;
+    if ((offEdge && Math.random() < 3 * dt) || (blocking && Math.random() < 1.5 * dt)) return true;
+  }
+  return false;
+}
+
+/** Should the AI use its weapon right now? Simple rules per item. */
 export function aiWantsItem(racer, racers) {
-  if (!racer.item || racer.stun > 0) return false;
+  if (!racer.item || racer.stun > 0 || racer.sink > 0) return false;
   if (racer.itemHeld > 8) return true; // do not hoard
   const fwd = racer.forward(new THREE.Vector3());
   let near = 0;
   for (const r of racers) {
-    if (r === racer || r.respawnTimer > 0) continue;
+    if (r === racer || r.out || r.sink > 0) continue;
     const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
     const dist = to.length();
     const ahead = to.dot(fwd);
@@ -77,5 +167,3 @@ export function aiWantsItem(racer, racers) {
   if (racer.item === 'speedMeteor' && racer.itemHeld > 0.8 && !racer.offroad) return true;
   return false;
 }
-
-export { tuning };

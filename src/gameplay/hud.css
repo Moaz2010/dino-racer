@@ -250,3 +250,257 @@
   font-weight: 900;
   color: #ffd23f;
 }
+
+/* ---- Round-based party race (lobby, build cards, scoreboard, name tags) */
+.g-wide {
+  max-width: min(860px, 94vw);
+}
+.g-soft {
+  background: radial-gradient(ellipse at center, rgba(10, 14, 22, 0.25), rgba(10, 14, 22, 0.7));
+}
+.g-round {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  min-width: 150px;
+}
+.g-round .big {
+  font-size: 34px;
+  font-weight: 900;
+}
+.g-building .g-players {
+  display: none;
+}
+.g-board {
+  position: absolute;
+  top: 84px; /* below the fps meter and the Tuning panel */
+  right: 16px;
+  min-width: 190px;
+}
+.g-boardrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.g-boardrow b {
+  margin-left: auto;
+  font-size: 18px;
+}
+.g-boardrow.out {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.g-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+.g-players {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.g-pp {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 150px;
+  border-left: 5px solid;
+}
+.g-itemchip {
+  color: #1a1206;
+  font-weight: 800;
+  border-radius: 6px;
+  padding: 1px 8px;
+  font-size: 13px;
+  align-self: flex-start;
+}
+.g-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-weight: 900;
+  font-size: 15px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.g-outpop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 46px;
+  font-weight: 900;
+  text-shadow: 0 3px 0 #000, 0 0 18px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+.g-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 8px 0;
+}
+.g-slot {
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top: 6px solid var(--c);
+  border-radius: 12px;
+  padding: 10px 12px;
+  opacity: 0.7;
+}
+.g-slot.joined {
+  opacity: 1;
+  border-color: var(--c);
+  background: rgba(255, 255, 255, 0.05);
+}
+.g-slotn {
+  font-weight: 900;
+  color: var(--c);
+}
+.g-slotdino {
+  font-size: 20px;
+  font-weight: 900;
+}
+.g-slotdev {
+  font-size: 12px;
+  margin-top: 6px;
+  opacity: 0.85;
+}
+.g-build {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(820px, 94vw);
+  background: rgba(14, 19, 28, 0.88);
+  border-radius: 14px;
+  padding: 12px 16px 16px;
+  pointer-events: auto;
+}
+.g-build-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 17px;
+  flex-wrap: wrap;
+}
+.g-timer {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 8px 0 10px;
+  overflow: hidden;
+}
+.g-timer > div {
+  height: 100%;
+  transition: width 0.1s linear;
+}
+.g-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.g-cardp {
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  transition: transform 0.12s;
+}
+.g-cardp.hi {
+  border-color: var(--c);
+  transform: translateY(-6px);
+  background: rgba(255, 255, 255, 0.1);
+}
+.g-cardp.hazard .g-cardkind {
+  color: #ff6a4a;
+}
+.g-cardp.jungle {
+  box-shadow: inset 0 -4px 0 #4f8a3c;
+}
+.g-cardp.volcano {
+  box-shadow: inset 0 -4px 0 #ff7a1a;
+}
+.g-cardp.canyon {
+  box-shadow: inset 0 -4px 0 #c28a5c;
+}
+.g-cardkind {
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 800;
+  color: var(--g-accent);
+}
+.g-cardname {
+  font-size: 18px;
+  font-weight: 900;
+}
+.g-danger {
+  color: #ff6a4a;
+  font-size: 12px;
+  letter-spacing: 2px;
+  min-height: 14px;
+}
+.g-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.g-barrow {
+  display: grid;
+  grid-template-columns: 14px minmax(90px, 150px) 1fr 64px;
+  grid-template-areas: 'dot name bar num' '. res res res';
+  align-items: center;
+  gap: 2px 10px;
+}
+.g-barrow .g-dot {
+  grid-area: dot;
+}
+.g-barname {
+  grid-area: name;
+  font-weight: 800;
+}
+.g-scorebar {
+  grid-area: bar;
+  height: 14px;
+  margin: 0;
+}
+.g-scorebar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.g-barnum {
+  grid-area: num;
+  font-weight: 900;
+  font-size: 20px;
+  text-align: right;
+}
+.g-add {
+  color: #7dff8a;
+  font-size: 14px;
+  margin-left: 4px;
+}
+.g-barres {
+  grid-area: res;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.g-barrow.win .g-barname {
+  color: #ffd23f;
+}
+@media (max-width: 600px) {
+  .g-cards {
+    grid-template-columns: 1fr;
+  }
+}

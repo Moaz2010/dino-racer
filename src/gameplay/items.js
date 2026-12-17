@@ -47,20 +47,32 @@ export function createItems(scene, data, sound) {
   boxPlaceholder.castShadow = true;
   const boxTemplate = new THREE.Group();
   boxTemplate.add(boxPlaceholder);
-  const boxes = data.itemSpots.map((pos) => {
-    const holder = boxTemplate.clone();
-    holder.position.copy(pos);
-    scene.add(holder);
-    return { holder, cooldown: 0 };
-  });
+  // Boxes are rebuilt from data.itemSpots whenever the course changes (setSpots), one row per road piece.
+  const boxes = [];
+  let boxModel = null;
+  let enabled = true; // false = "clean race" (no item boxes, no weapons)
+  function setSpots() {
+    for (const b of boxes) scene.remove(b.holder);
+    boxes.length = 0;
+    if (!enabled) return;
+    for (const pos of data.itemSpots) {
+      const holder = boxTemplate.clone();
+      holder.position.copy(pos);
+      if (boxModel) {
+        holder.children[0].visible = false;
+        holder.add(boxModel.clone());
+      }
+      scene.add(holder);
+      boxes.push({ holder, base: pos.clone(), cooldown: 0 });
+    }
+  }
+  setSpots();
   // When item_box.glb exists, swap every box (clones share the loaded model).
   const boxSwap = new THREE.Group();
   loadModelInto(boxSwap, 'item_box.glb').then((res) => {
     if (!res) return;
-    for (const b of boxes) {
-      b.holder.children[0].visible = false;
-      b.holder.add(res.model.clone());
-    }
+    boxModel = res.model;
+    setSpots();
   });
 
   // ---- Egg and meteor templates (grey-box shapes until A's models exist)
@@ -101,6 +113,7 @@ export function createItems(scene, data, sound) {
     });
     sound?.play('explosion');
     for (const r of racers) {
+      if (r.out) continue;
       const d = r.position.distanceTo(position);
       if (d < EGG_BLAST) {
         const away = new THREE.Vector3().subVectors(r.position, position).setY(0).normalize().multiplyScalar(6);
@@ -112,7 +125,7 @@ export function createItems(scene, data, sound) {
   // ---- Using an item
   function useItem(racer, racers) {
     const item = racer.item;
-    if (!item || racer.stun > 0 || racer.respawnTimer > 0) return false;
+    if (!item || racer.stun > 0 || racer.respawnTimer > 0 || racer.out) return false;
     racer.item = null;
     racer.itemHeld = 0;
     racer.dino.setAnimation('attack');
@@ -151,7 +164,7 @@ export function createItems(scene, data, sound) {
 
     if (item === 'tailSwipe') {
       for (const r of racers) {
-        if (r === racer) continue;
+        if (r === racer || r.out) continue;
         const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
         if (to.length() < SWIPE_RANGE && Math.abs(r.position.y - racer.position.y) < 2) {
           const away = to.normalize().multiplyScalar(10);
@@ -177,7 +190,7 @@ export function createItems(scene, data, sound) {
 
     if (item === 'roarWave') {
       for (const r of racers) {
-        if (r === racer || r.respawnTimer > 0) continue;
+        if (r === racer || r.respawnTimer > 0 || r.out) continue;
         const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
         const d = to.length();
         if (d < ROAR_RANGE && d > 0.01) {
@@ -185,9 +198,9 @@ export function createItems(scene, data, sound) {
           to.normalize();
           if (d < 6) {
             if (hitRacer(r, to.clone().multiplyScalar(strength))) sound?.play('hit');
-          } else if (r.invuln <= 0) {
-            r.push.addScaledVector(to, strength);
-            r.speed *= 0.6;
+          } else if (r.invuln <= 0 && r.ghost <= 0) {
+            r.push.addScaledVector(to, strength / r.mass);
+            r.vel.multiplyScalar(0.6);
           }
         }
       }
@@ -222,7 +235,7 @@ export function createItems(scene, data, sound) {
     let best = null;
     let bestD = 45;
     for (const r of racers) {
-      if (r === racer || r.respawnTimer > 0) continue;
+      if (r === racer || r.respawnTimer > 0 || r.out) continue;
       const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
       const d = to.length();
       if (d > 4 && d < bestD && to.dot(fwd) / d > 0.9) {
@@ -245,6 +258,15 @@ export function createItems(scene, data, sound) {
 
   return {
     useItem,
+    setSpots,
+    /** Turn item boxes and weapons on or off ("clean race"). */
+    setEnabled(on) {
+      enabled = on;
+      setSpots();
+    },
+    get enabled() {
+      return enabled;
+    },
     /** Meteor ram: called by the race for racers that bumped. */
     ram(a, b) {
       for (const [att, vic] of [[a, b], [b, a]]) {
@@ -275,14 +297,14 @@ export function createItems(scene, data, sound) {
       for (const [i, box] of boxes.entries()) {
         box.holder.rotation.y += dt * 1.5;
         box.holder.rotation.x = Math.sin(time * 1.3 + i) * 0.3;
-        box.holder.position.y = data.itemSpots[i].y + Math.sin(time * 2 + i) * 0.2;
+        box.holder.position.y = box.base.y + Math.sin(time * 2 + i) * 0.2;
         if (box.cooldown > 0) {
           box.cooldown -= dt;
           box.holder.visible = box.cooldown <= 0;
           continue;
         }
         for (const r of racers) {
-          if (r.respawnTimer > 0) continue;
+          if (r.respawnTimer > 0 || r.out) continue;
           if (r.position.distanceTo(box.holder.position) < 2.4) {
             box.cooldown = RESPAWN;
             box.holder.visible = false;
@@ -306,7 +328,7 @@ export function createItems(scene, data, sound) {
         egg.mesh.quaternion.copy(egg.body.quaternion);
         const p = egg.mesh.position;
         const victim = racers.find(
-          (r) => r !== egg.owner && r.respawnTimer <= 0 && p.y - r.position.y < 2.6 &&
+          (r) => r !== egg.owner && r.respawnTimer <= 0 && !r.out && p.y - r.position.y < 2.6 &&
             Math.hypot(r.position.x - p.x, r.position.z - p.z) < 2,
         );
         if (victim || (egg.landed && egg.age > 0.2) || egg.age > EGG_LIFE) {
@@ -330,7 +352,7 @@ export function createItems(scene, data, sound) {
 
       // Meteor visual: a burning rock spinning above the boosting racer.
       for (const [r, m] of meteors) {
-        if (r.boostKind !== 'meteor' || r.boost <= 0 || r.respawnTimer > 0) {
+        if (r.boostKind !== 'meteor' || r.boost <= 0 || r.respawnTimer > 0 || r.out) {
           scene.remove(m);
           meteors.delete(r);
           continue;

@@ -1,9 +1,10 @@
 # Guide for person C: Moaz (gameplay)
 
 ## Your goal
-Make it play like a real kart racer: driving that feels good, a fair and exciting race against 3 AI dinos,
-the 4 weapons, the HUD and menus, and sound. The feel takes ideas from Make Way
-(`docs/reference/makeway-gameplay.md`): floaty arcade handling, easy drifts, bumps, jumps, checkpoint respawns.
+A party racer in rounds on one shared screen, following the prototype spec in
+`docs/reference/makeway-breakdown.md`: build the course together (cards), race it with a shared leader camera,
+fall off the screen and you are out, round winner +3, runner-up +1, first to 10. Local couch multiplayer up to 4,
+AI dinos fill empty seats. Shove for everyone, the 4 weapons on by default.
 
 ## What you own
 * `src/gameplay/` (all game rules), `public/assets/audio/`.
@@ -11,26 +12,31 @@ the 4 weapons, the HUD and menus, and sound. The feel takes ideas from Make Way
 
 ## Interfaces with the others
 **Dinos (Youssef).** Each racer gets `createDino(type)` -> `{ root, setAnimation(name), update(dt) }`. Gameplay moves
-`root`, never the model inside. Call `setAnimation` with `idle`, `run`, `hit`, `attack`, `win`. Weapons show
-`weapon_egg.glb`, `weapon_meteor.glb`, `item_box.glb` automatically when they exist.
+`root`, never the model inside. Call `setAnimation` with `idle`, `run`, `hit`, `attack`, `win`. A species without a
+`DINO_TYPES` entry yet (pteranodon) gets a placeholder box from `match.js`. Weapons show `weapon_egg.glb`,
+`weapon_meteor.glb`, `item_box.glb` automatically when they exist.
 
-**Track (Adham).** `src/gameplay/trackData.js` turns the track into gameplay data: centre path, racing line,
-checkpoints, spawn grid, item box spots, ground height. It reads the named empties from `track.model`
-(`path_###`, `racingline_###`, `checkpoint_##`, `spawn_#`, `itembox_#`, mesh `collision`) when Adham's
-`track_main.glb` is loaded, else it uses the grey-box data. Lava: `lava.contains(pos)`.
+**Course (Adham).** `src/world/course.js`: `createCourse(scene)`, `course.reset()`, `course.addPiece(id)`,
+`drawHand(course)`, `course.onTrack(pos)`, `course.distanceToCentre(pos)`, `course.samples`, `course.cells`,
+`course.spawns`, `course.itemBoxes`, `course.hazardsAt(pos)`. `courseData.js` turns it into gameplay data after
+every change. Hazards are built with Adham's `createObstacle` (obstacles.js) in `build.js` until his
+`placeHazard` lands. The v1 lap-race files are in `archive/gameplay-v1-laps/`.
 
 ## Where things are
 | File | What |
 |---|---|
-| `race.js` | The race: menu, countdown, racing, pause, results; owns racers, laps, items, HUD, sound |
-| `trackData.js`, `path.js` | Track adapter (named empties or grey box), path maths |
-| `racer.js` | Shared arcade physics: acceleration curve, drift and boost, jumps, off-track, respawn, hit reactions |
-| `player.js` / `ai.js` | Turn keyboard / AI decisions into the same controls |
-| `laps.js` | Checkpoints in order, laps, lap times, positions |
+| `match.js` | The match: lobby, build, countdown, race, scores, winner; owns racers, items, HUD, sound, leader camera |
+| `rounds.js` | Round rules: finish, knock-outs, end of round, +3 / +1 scoring, first to 10 |
+| `build.js`, `picks.js` | Build phase: turns, hands of 3 cards, ghost preview, hazard cursor, placed hazards; card texts |
+| `courseData.js`, `path.js` | Course adapter (centre line, racing line, spawns, item spots, hazards), open path maths |
+| `racer.js` | Handling from the spec (steer first, forward/sideways split, grip), shove, fall, respawn, ghost, bumps |
+| `species.js` | Raptor, Triceratops, Pteranodon, T-Rex, Stegosaurus: speed, mass, twist; player colours |
+| `controls.js` | 4 keyboard slots and gamepads |
+| `ai.js` | AI driving, corner braking, hazard dodging, shoves, weapons |
 | `items.js` | Item boxes and the 4 weapons |
-| `camera.js` | Chase camera with speed FOV |
+| `camera.js` | Shared leader camera (near top-down, spec scale) and the old chase camera |
 | `effects.js` | Boost flame and drift sparks per racer (Adham may replace with particles) |
-| `hud.js`, `hud.css` | HUD, start menu, pause, results |
+| `hud.js`, `hud.css` | Lobby, build cards, race HUD, name tags, OUT pops, scoreboard, winner, pause |
 | `sound.js` | Sound hooks: placeholder beeps until files exist in `public/assets/audio/` |
 
 ## Task list to Sunday
@@ -42,20 +48,21 @@ checkpoints, spawn grid, item box spots, ground height. It reads the named empti
    `npm run build` and Vercel (preset Vite).
 
 ## How to test
-* `npm run dev`, press Enter or click Play. Drive (WASD), drift (Shift), use items (Space), pause (Esc).
-* Tuning panel > Gameplay (C) > `autopilot (test)` lets the AI drive your dino: handy to test a whole race.
-* Finish a 3-lap race against the AI and check the results screen.
+* `npm run dev`. In the lobby press Q (Keyboard 1) or Right Shift (Keyboard 2) to join, left/right to pick a dino,
+  T for weapons on/off, Enter to start (Enter alone seats Keyboard 1).
+* Tuning panel > Gameplay (C) > `autopilot (test)` lets the AI play every seat, builds included: a whole match runs
+  by itself.
 * Console (F12) clean, fps near 60. `npm run build` passes.
 
 ## Done when
-* A full race is fun and fair: countdown, 3 laps, positions, items, results with lap times.
-* AI racers finish the race, use items, do not get stuck on walls.
-* All 4 weapons work and every hit has a clear reaction.
+* A full match to 10 is fun and fair: build turns, short tense races, clear OUT pops, animated scores.
+* AI dinos pick cards, place hazards, brake for corners, dodge hazards and shove at the right moments.
+* All 4 weapons and every hazard have a clear reaction.
 
 ## First prompt (paste into Claude Code)
 ```
-Read CLAUDE.md, docs/PLAN.md, docs/agents/gameplay-moaz.md and docs/reference/makeway-gameplay.md.
+Read CLAUDE.md, docs/PLAN.md, docs/agents/gameplay-moaz.md and docs/reference/makeway-breakdown.md.
 I am person C (Moaz, gameplay). Only edit src/gameplay/, public/assets/audio/ and my STATUS.md section.
-Run npm run dev, then help me tune the driving feel step by step: I will drive and tell you what feels wrong.
+Run npm run dev, then help me tune the feel step by step: I will play and tell you what feels wrong.
 Small steps, npm run build before each commit.
 ```
