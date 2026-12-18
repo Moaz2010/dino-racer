@@ -1,0 +1,23 @@
+[
+  {
+    "Name": "Default",
+    "Cell": 1200,
+    "PathHalfWidth": 528,
+    "PathTopZ": 0,
+    "LavaZ": -90,
+    "RacerRadius": 120,
+    "NoHazardCells": 2,
+    "StartStraightCells": 8,
+    "StartRandomPieces": 2,
+    "ItemLanes2": [
+      -220,
+      220
+    ],
+    "ItemLanes3": [
+      -320,
+      0,
+      320
+    ],
+    "ItemBoxZ": 120
+  }
+]

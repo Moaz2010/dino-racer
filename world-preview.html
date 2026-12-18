@@ -19,16 +19,18 @@
         font-size: 12px; text-align: left;
       }
       button:hover:not(:disabled) { background: #4f3f30; }
-      button:disabled { opacity: 0.35; cursor: not-allowed; }
+      button:disabled, button.nofit { opacity: 0.4; }
+      button.nofit { cursor: not-allowed; }
+      button.picked { border-color: #ff9a2a; background: #5a3d22; }
       button small { display: block; opacity: 0.7; }
-      #info, #probe, #hand { white-space: pre-line; opacity: 0.9; }
+      #info, #probe, #hand, #effects { white-space: pre-line; opacity: 0.9; }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <div id="panel">
       <h1>World preview (B)</h1>
-      <div>Grey buttons do not fit at the track end (no overlap, no touching).</div>
+      <div>Hover a piece to see its ghost at the track end (red = does not fit: no overlap, no touching).</div>
       <h2>Add a piece</h2>
       <div id="pieces" class="grid"></div>
       <h2>Build phase</h2>
@@ -37,12 +39,23 @@
         <button id="fill">Fill until stuck</button>
         <button id="reset">New start track</button>
         <button id="cells">Show cells</button>
+        <button id="export">Export for Unreal</button>
       </div>
       <div id="hand"></div>
+      <h2>Place a hazard</h2>
+      <div>Pick one, move the cursor (orange = allowed, red = not), then place it.</div>
+      <div id="hazards" class="grid"></div>
+      <div class="grid" style="margin-top: 6px">
+        <button id="prev">Prev cell</button>
+        <button id="next">Next cell</button>
+        <button id="place">Place here</button>
+        <button id="random-all">All 5 at random</button>
+      </div>
       <h2>Course</h2>
       <div id="info"></div>
       <h2>Mouse probe</h2>
       <div id="probe">Move the mouse over the world.</div>
+      <div id="effects"></div>
     </div>
     <script type="module" src="/src/world/preview.js"></script>
   </body>

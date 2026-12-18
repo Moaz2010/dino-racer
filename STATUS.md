@@ -54,12 +54,60 @@ build camera, 10 s rounds, debug panels on screen, no feedback. What changed, by
   with rounded corners over a lava floor (lava shader); `onTrack` (44% of a cell), `progressAt` (searches near
   the hint), start track (8 straight + 2 random pieces + checkered finish), 6 turn-sequence pieces, placement
   rule (`canPlace`, `addPiece`), item box spots in `course.itemBoxes`, `drawHand(course)` returns
-  `{ pieces: [2 ids], hazard }` (fewer pieces if the track is boxed in). Tested on 30 random tracks in
-  `/world-preview.html`. Old themed course moved to `archive/world-v1-themed/`.
-* Next: the 5 hazards (task 9: tar, boost pad, log, bumper, geyser with warning, `placeHazard`), ghost preview and
-  hazard cursor, then lava glow, bloom, particles, normal maps.
-* Blocked: none. Note for Moaz: `main.js` still imports `./gameplay/race.js`, which is now in `archive/`, so
-  `npm run build` fails on `main` until the new race code lands.
+  `{ pieces: [2 ids], hazard }` (fewer pieces if the track is boxed in). Old themed course in `archive/world-v1-themed/`.
+* Done: the 5 hazards, task 9 (`src/world/hazards.js`). `course.canPlaceHazard(type, cell)`,
+  `course.placeHazard(type, cell)`, `course.hazards` (each `{ type, cell, pos, radius, phase }`),
+  `course.hazardsAt(pos)` effects, each with `hazard` attached:
+  tar `{ slow, factor 0.45 }`, boost pad `{ boost, factor 1.45, duration 0.9 }` (custom shader),
+  log `{ wall, normal, push }`, bumper `{ bumper, normal, push, force 18 }` (squashes on hit),
+  geyser `{ knockout }` only while `phase === 'on'` (cycle 3 s: off 1.4, warn 0.8, on 0.8; `nextIn` = seconds
+  to the next eruption). Solid hazards and geysers always leave a free line (tested on 20 random tracks).
+* Done: build-phase visuals, task 11. `course.showGhost(id)` (see-through piece at the track end, pale if it
+  fits, red cells where it breaks the rule; `showGhost(null)` hides; returns `canPlace(id)`),
+  `course.showHazardCursor(cell, type)` (cell outline, the hazard's area at its real lane, bobbing arrow; orange
+  = allowed, red = not; `-1` hides; returns allowed), `course.hazardCells(type)` for moving the cursor.
+  Both survive `addPiece` and `placeHazard`.
+* Done: lava world graphics, task 10. Lava shader rewritten (`lava.js`: domain-warped noise, dark crust plates,
+  glowing cracks, molten rivers, breathing pulse, HDR output); bloom (`postfx.js`, UnrealBloomPass at half
+  resolution, only colours above 1.0 glow); 600 GPU embers rising from the lava (`embers.js`); `lighting.js`
+  preset `'lava'` (smoky sky, lava-orange bounce light); geyser, bumper band and boost pad glow into the bloom.
+  Sliders in the preview's World (B) folder (bloom on/off and strength, embers, lava flow and glow).
+  Not measured: real fps (no GPU here); check on a laptop and turn bloom or embers off if it drops.
+  For the web game: bloom needs `main.js` to pass `post.asRenderer` to `createLoop` (shared file, ask first).
+* Done: normal-mapped stone path (`stoneTextures.js`): base colour, normal map and roughness map (512 px) all
+  generated in code from one height map (running-bond cobbles, bevelled and slightly domed), one shared PBR
+  material (`getPathMaterial()`). No downloads, nothing to credit. Preview sliders: path bumps, normal map on/off.
+* Done: Unreal port plan for the world: `docs/handoff/2026-12-17-world-to-unreal.md` (axes and units, Data
+  Tables with every number, BP_TrackBuilder functions, on-track by line trace, progress by spline, hazards with
+  overlap events and a `BPI_HazardTarget` interface, materials and Niagara, order and who does what).
+* Done: export for Unreal (`src/world/exportUnreal.js`, preview button "Export for Unreal"): 4 cell meshes
+  (`public/assets/models/track_cell_*.glb`, a few KB each), stone PNGs with a DirectX normal map
+  (`public/assets/textures/T_Stone_*.png`, `T_Checker.png`), every number in `unreal/Data/world_b.json`.
+  Checked by loading them back and tiling a track from them. List in the port plan, section 4.
+* Note for Moaz: my hazards are ready (`course.placeHazard`, `hazardsAt` with slow, boost, wall, bumper,
+  knockout); `build.js` still builds them from the old `obstacles.js`. For the lava look in the game:
+  `createLighting(scene, { preset: 'lava' })` and bloom via `post.asRenderer` in `main.js` (shared file).
+* Done: Unreal lava material: `unreal/Shaders/M_Lava_Custom.hlsl` (web lava shader ported to a Custom node) and
+  `unreal/Scripts/b_create_lava_material.py` (builds M_Lava, MI_Lava and a test floor). HLSL compiles as plain
+  HLSL; not yet run in Unreal (steps, look settings and a no-code fallback in the port plan, section 5b).
+* Done: my report part, `docs/report/b-world-graphics.md` (with screenshots in `docs/report/img/`).
+* Done: Unreal port steps 1 and 2 (scripts, not yet run in Unreal): `unreal/Scripts/b_create_world_data.py`
+  fills DT_World, DT_Pieces, DT_Hazards from new row files `unreal/Data/DT_*.json` (the 3 row structs are made by
+  hand, list in the port plan section 2); `unreal/Scripts/b_import_world_art.py` imports the 4 cells and stone
+  textures, builds M_Stone and M_Checker, sets the collision and checks size and direction. The finish cell now
+  exports as one mesh with two material slots.
+* Done: port steps 3 and 4 written: `docs/handoff/2026-12-17-bp-trackbuilder.md` (BP_TrackBuilder node by node:
+  grid, placement rule, AddPiece, Rebuild with meshes, spline, spawns, item spots, lava floor size; OnTrack and
+  ProgressAt; a test track with the expected numbers taken from the web code). Not built in Unreal yet.
+* Done: hazard effects renamed to gameplay's names (bumper = `knock`, geyser = `launch`, plus `obstacle` and
+  `position`), so `course.hazardsAt` can replace the old obstacles without changing racer.js. Message to Moaz with
+  the tested build.js, ai.js and main.js changes: `docs/handoff/2026-12-17-message-to-moaz.md`.
+* Next: port step 6 hazards, using Moaz's `GetHit` / `S_HazardHit` design (unreal-kit/blueprints/BP_Hazard.md).
+* Blocked: my branch is not merged into main yet; Moaz to apply (or let me apply) the build.js, ai.js and main.js
+  changes.
+* Done: 10 s clip of the lava world, `docs/report/clip/b_lava_world.mp4`.
+* Blocked (questions in the plan, section 7): who builds B's Blueprints and on which laptop; Moaz to confirm the
+  `ApplyHazard` effect struct (Type, Factor, Duration, Force, Normal, Hazard).
 
 ## C: Moaz (gameplay)
 * Done (Thu 17, built by Claude, tested in Playwright): **rounds mode on Adham's grid course** (lap race v1 is in

@@ -18,13 +18,22 @@
 //   onTrack(pos)            true within 44% of a cell of the centre line; off = into the lava
 //   progressAt(pos, hint)   { segment, along, total, distance }; segment = cell index, hint = last segment
 //   heightAt(i)             { y, gap } (flat for now)
-//   hazardsAt(pos)          obstacle effects (hazards arrive in the next step, task 9)
+//   hazards                 [{ type, cell, pos, radius, phase }] placed hazards (geyser phase: off, warn, on)
+//   canPlaceHazard(type, cell)  true on any cell but the first 2, the finish cell and a cell with a hazard
+//   placeHazard(type, cell)     put one there (returns the hazard, or null); item boxes on that cell go away
+//   hazardsAt(pos)          effects for a dino at pos: slow | boost | wall | knock | launch (see hazards.js)
 //   lava.contains(pos)      true off the path (old API: everything that is not path is lava)
+//   showGhost(id)           build phase: see-through cells of piece `id` at the track end, red if it does not
+//                           fit; showGhost(null) hides it. Returns canPlace(id).
+//   showHazardCursor(cell, type)  build phase: glowing marker on a cell (orange = allowed, red = not), with the
+//                           hazard's area when `type` is given; showHazardCursor(-1) hides it.
+//   hazardCells(type)       cell indices where that hazard may go (for moving the cursor along the track)
 //   update(dt, time)        every frame
 import * as THREE from 'three';
 import { CELL, PIECES, START_PIECE, HAZARD_IDS, getPiece } from './pieces.js';
 import { createLava } from './lava.js';
-import { updateSharedObstacles } from './obstacles.js';
+import { getStoneTextures } from './stoneTextures.js';
+import { createHazard, updateHazardShaders, HAZARDS, hazardLane } from './hazards.js';
 
 export { CELL };
 export const ON_TRACK = 0.44 * CELL; // metres from the centre line that still count as on the path
@@ -54,6 +63,8 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
     placed: [], // pieces in order: { id, firstCell, count }
     samples: [],
     itemBoxes: [],
+    hazards: [],
+    lavaLook: { flow: 0.35, glow: 1 }, // lava floor settings (kept when the floor is rebuilt)
     spawns: [],
     endFrame: null,
     length: 0,
@@ -159,9 +170,52 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
       return { y: PATH_Y, gap: false };
     },
 
+    canPlaceHazard(type, cellIndex) {
+      const c = course.cells[cellIndex];
+      return !!HAZARDS[type] && !!c && cellIndex >= NO_ITEM_CELLS && !c.finish && !c.hazard;
+    },
+
+    /** Place a hazard on a cell. lane (optional) = sideways shift in metres; the default depends on the type. */
+    placeHazard(type, cellIndex, { lane } = {}) {
+      if (!course.canPlaceHazard(type, cellIndex)) return null;
+      course.cells[cellIndex].hazard = { type, lane };
+      rebuild(course);
+      return course.hazards.find((h) => h.cell === cellIndex);
+    },
+
+    /** Effects from every hazard touching a dino at `position` (usually none or one). */
     hazardsAt(position, out = []) {
       out.length = 0;
+      for (const h of course.hazards) {
+        const dx = h.pos.x - position.x;
+        const dz = h.pos.z - position.z;
+        const reach = h.radius + 3; // cheap check first
+        if (dx * dx + dz * dz > reach * reach) continue;
+        const e = h.hits(position);
+        if (e) {
+          e.hazard = h;
+          e.obstacle = h.type; // racer.js keys "first touch" and sound events on this
+          out.push(e);
+        }
+      }
       return out;
+    },
+
+    showGhost(id) {
+      course.ghostId = id || null;
+      drawOverlay(course);
+      return course.ghostId ? course.canPlace(course.ghostId) : false;
+    },
+
+    showHazardCursor(cellIndex = -1, type = null) {
+      course.cursorCell = cellIndex ?? -1;
+      course.cursorType = type;
+      drawOverlay(course);
+      return cellIndex >= 0 && course.canPlaceHazard(type || 'tar', cellIndex);
+    },
+
+    hazardCells(type) {
+      return course.cells.map((_, i) => i).filter((i) => course.canPlaceHazard(type, i));
     },
 
     /** Show or hide thin outlines of every grid cell (preview and debugging). */
@@ -170,15 +224,29 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
     },
 
     update(dt, time) {
-      course.floor?.update(dt, time);
-      updateSharedObstacles(time);
+      if (course.floor) {
+        course.floor.update(dt, time);
+        course.floor.material.uniforms.uFlowSpeed.value = course.lavaLook.flow;
+        course.floor.material.uniforms.uGlow.value = course.lavaLook.glow;
+      }
+      updateHazardShaders(time);
+      for (const h of course.hazards) h.update(dt, time);
+      animateOverlay(course, time);
     },
 
     dispose() {
       clearGroup(group);
-      scene.remove(group);
+      clearGroup(course.overlay);
+      scene.remove(group, course.overlay);
     },
   };
+  // Build-phase overlay (ghost piece, hazard cursor) lives outside `group`, so a rebuild does not wipe its state.
+  course.overlay = new THREE.Group();
+  course.overlay.name = 'buildOverlay';
+  scene.add(course.overlay);
+  course.ghostId = null;
+  course.cursorCell = -1;
+  course.cursorType = null;
   course.reset();
   return course;
 }
@@ -218,26 +286,50 @@ function appendRaw(course, piece) {
  * a new cell may not overlap or touch (share an edge with) any cell except the one it extends from.
  */
 function plan(course, id) {
+  const p = planCells(course, id);
+  return p && p.ok ? p.cells : null;
+}
+
+/** Like plan, but always returns all the cells, with `bad: true` on each cell that breaks the rule (for the ghost). */
+function planCells(course, id) {
   const piece = getPiece(id);
   if (!piece) return null;
   const body = course.cells.slice(0, -1); // the current finish cell will move, so it does not count
   const taken = new Set(body.map((c) => key(c.x, c.z)));
-  const out = [];
+  const cells = [];
+  let ok = true;
   let prev = body.at(-1);
   const moves = [...piece.moves, 'F']; // the finish cell must fit too
   for (const m of moves) {
     const c = nextCell(prev, m);
-    if (taken.has(key(c.x, c.z))) return null;
+    c.bad = taken.has(key(c.x, c.z));
     for (let d = 0; d < 4; d++) {
       const nk = key(c.x + DX[d], c.z + DZ[d]);
-      if (taken.has(nk) && nk !== key(prev.x, prev.z)) return null;
+      if (taken.has(nk) && nk !== key(prev.x, prev.z)) c.bad = true;
     }
+    if (c.bad) ok = false;
     taken.add(key(c.x, c.z));
-    out.push(c);
+    cells.push(c);
     prev = c;
   }
-  out.at(-1).finish = true;
-  return out;
+  cells.at(-1).finish = true;
+  return { cells, ok };
+}
+
+/** Path sizes for other tools (exportUnreal.js): half width, path top and lava height, in metres. */
+export const PATH = { HALF, PATH_Y, LAVA_Y, PER_CELL };
+
+/**
+ * Centre line of one cell at the origin, entered from +Z and driven towards -Z, for move 'F', 'L' or 'R':
+ * n + 1 points { pos, heading }. Used to export the cell meshes for Unreal.
+ */
+export function cellCentreLine(move, n = PER_CELL) {
+  const c = nextCell(null, move);
+  c.geo = cellGeometry(c);
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const { pos, heading } = pointInCell(c, k / n);
+    return { pos: pos.clone(), heading };
+  });
 }
 
 /** Centre-line geometry of one cell: entry and exit points, and for turns the arc centre. */
@@ -346,6 +438,12 @@ function rebuild(course) {
 
   // Visuals.
   const group = course.group;
+  course.hazards = [];
+  cells.forEach((c, i) => {
+    if (!c.hazard) return;
+    const h = createHazard(group, c.hazard.type, samples[i * PER_CELL + PER_CELL / 2], i, c.hazard.lane);
+    if (h) course.hazards.push(h);
+  });
   group.add(buildPath(samples));
   group.add(buildFinish(last));
   group.add(buildStartLine(samples[PER_CELL]));
@@ -354,6 +452,7 @@ function rebuild(course) {
   course.cellLines = buildCellLines(cells);
   group.add(course.cellLines);
   course.floor = buildLavaFloor(group, samples);
+  if (course.overlay) drawOverlay(course);
 }
 
 // ---------------------------------------------------------------- visuals
@@ -428,6 +527,23 @@ export function getStoneTexture() {
   return stoneTexture;
 }
 
+let pathMaterial = null;
+/** One PBR material for the path (base colour, normal map, roughness map from stoneTextures.js), shared by rebuilds. */
+export function getPathMaterial() {
+  if (pathMaterial) return pathMaterial;
+  const { map, normalMap, roughnessMap } = getStoneTextures();
+  pathMaterial = new THREE.MeshStandardMaterial({
+    map,
+    normalMap,
+    normalScale: new THREE.Vector2(1, 1), // bump strength; the preview has a slider
+    roughnessMap,
+    roughness: 1, // multiplied by the roughness map
+    side: THREE.DoubleSide,
+  });
+  pathMaterial.userData.keep = true;
+  return pathMaterial;
+}
+
 let sideGlow = null;
 /** Vertical gradient for the rock walls: dark at the top, glowing lava orange where they meet the lava. */
 function getSideGlowTexture() {
@@ -497,7 +613,7 @@ function buildPath(samples) {
   };
   const group = new THREE.Group();
   group.name = 'path';
-  const surface = new THREE.Mesh(make(top), new THREE.MeshStandardMaterial({ map: getStoneTexture(), roughness: 0.85, metalness: 0 }));
+  const surface = new THREE.Mesh(make(top), getPathMaterial());
   surface.receiveShadow = true;
   const walls = new THREE.Mesh(
     make(wall),
@@ -643,6 +759,118 @@ function buildLavaFloor(group, samples) {
     scale: [sizeX / 9, sizeZ / 9], // about one crust plate per 9 m, however big the floor is
     segments: [Math.ceil(sizeX / 6), Math.ceil(sizeZ / 6)],
   });
+}
+
+// ---------------------------------------------------------------- build-phase overlay
+
+const GHOST_OK = 0xf2e6cf; // pale stone: fits
+const BAD = 0xff3b2f; // red: does not fit / not allowed
+const CURSOR_OK = 0xff9a2a; // hazard orange
+
+/** Redraw the ghost piece and the hazard cursor from course.ghostId / cursorCell / cursorType. */
+function drawOverlay(course) {
+  const overlay = course.overlay;
+  clearGroup(overlay);
+
+  // Ghost: the piece's cells (and the finish cell that would move) as a see-through path with cell outlines.
+  if (course.ghostId) {
+    const p = planCells(course, course.ghostId);
+    if (p) {
+      const colour = p.ok ? GHOST_OK : BAD;
+      const pts = [];
+      p.cells.forEach((c, i) => {
+        c.geo = cellGeometry(c);
+        for (let k = i === 0 ? 0 : 1; k <= PER_CELL; k++) {
+          const { pos, heading } = pointInCell(c, k / PER_CELL);
+          pts.push({ pos: pos.clone(), heading });
+        }
+      });
+      const mat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+      overlay.add(buildRibbon(pts, HALF, PATH_Y + 0.08, mat));
+      for (const c of p.cells) overlay.add(cellSquare(c, c.bad ? BAD : colour, c.finish ? 0.35 : 0.9));
+    }
+  }
+
+  // Hazard cursor: outline of the cell, the hazard's area (if a type is given) and a bobbing arrow above.
+  const ci = course.cursorCell;
+  if (ci >= 0 && course.cells[ci]) {
+    const ok = course.canPlaceHazard(course.cursorType || 'tar', ci);
+    const colour = ok ? CURSOR_OK : BAD;
+    const c = course.cells[ci];
+    overlay.add(cellSquare(c, colour, 1));
+    const s = course.samples[ci * PER_CELL + PER_CELL / 2];
+    const lane = course.cursorType ? hazardLane(course.cursorType, ci) : 0;
+    const at = s.pos.clone().addScaledVector(s.side, lane);
+    const radius = HAZARDS[course.cursorType]?.radius || 4;
+    const area = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.5, radius, 48),
+      new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    area.rotation.x = -Math.PI / 2;
+    area.position.copy(at).setY(PATH_Y + 0.1);
+    area.userData.pulse = true;
+    overlay.add(area);
+    const fill = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 48),
+      new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.32, depthWrite: false }),
+    );
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.copy(at).setY(PATH_Y + 0.09);
+    overlay.add(fill);
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 4), new THREE.MeshBasicMaterial({ color: colour }));
+    arrow.rotation.x = Math.PI; // point down at the cell
+    arrow.position.copy(at).setY(5);
+    arrow.userData.bob = 5;
+    overlay.add(arrow);
+  }
+}
+
+/** Gentle pulse and bob for the overlay (called from course.update). */
+function animateOverlay(course, time) {
+  for (const o of course.overlay.children) {
+    if (o.userData.bob) {
+      o.position.y = o.userData.bob + Math.sin(time * 4) * 0.5;
+      o.rotation.y = time * 2;
+    }
+    if (o.userData.pulse) o.material.opacity = 0.6 + 0.35 * Math.sin(time * 6);
+    if (o.name === 'ghost') o.material.opacity = 0.35 + 0.15 * Math.sin(time * 3);
+  }
+}
+
+/** A flat see-through ribbon along points { pos, heading } (the ghost path). */
+function buildRibbon(points, half, y, material) {
+  const pos = [];
+  const idx = [];
+  points.forEach((p, i) => {
+    const sx = Math.cos(p.heading); // right-hand side vector for heading h is (cos h, 0, -sin h)
+    const sz = -Math.sin(p.heading);
+    pos.push(p.pos.x - sx * half, y, p.pos.z - sz * half, p.pos.x + sx * half, y, p.pos.z + sz * half);
+    if (i > 0) {
+      const a = (i - 1) * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.name = 'ghost';
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/** Outline of one grid cell, slightly above the path. */
+function cellSquare(c, colour, opacity) {
+  const h = CELL / 2 - 0.2;
+  const x = c.x * CELL;
+  const z = c.z * CELL;
+  const y = PATH_Y + 0.12;
+  const pts = [x - h, y, z - h, x + h, y, z - h, x + h, y, z + h, x - h, y, z + h, x - h, y, z - h];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity }));
+  line.renderOrder = 3;
+  return line;
 }
 
 function clearGroup(group) {

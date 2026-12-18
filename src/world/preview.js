@@ -8,19 +8,24 @@ import { createRenderer } from '../core/renderer.js';
 import { createLoop } from '../core/loop.js';
 import { createDebug } from '../core/debug.js';
 import { createLighting } from './lighting.js';
-import { createCourse, drawHand, CELL } from './course.js';
-import { PIECES } from './pieces.js';
+import { createPostFX } from './postfx.js';
+import { createEmbers } from './embers.js';
+import { createCourse, drawHand, CELL, getPathMaterial } from './course.js';
+import { PIECES, HAZARD_IDS } from './pieces.js';
 
 const { renderer, scene, camera } = createRenderer(document.getElementById('app'));
 const { gui, stats } = createDebug();
-const loop = createLoop({ renderer, scene, camera, stats });
-const lighting = createLighting(scene);
+const post = createPostFX(renderer, scene, camera); // bloom
+const loop = createLoop({ renderer: post.asRenderer, scene, camera, stats });
+const lighting = createLighting(scene, { preset: 'lava' });
+const embers = createEmbers(scene);
 lighting.sun.shadow.camera.far = 300;
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 
 const course = createCourse(scene);
+const stoneNormal = getPathMaterial().normalMap;
 let cellsOn = false;
 
 // ---- Item box markers (gameplay spawns the real boxes from course.itemBoxes)
@@ -36,10 +41,10 @@ function refresh({ frame = false, text = '' } = {}) {
     m.position.copy(b.pos);
     boxes.add(m);
   }
-  for (const btn of document.querySelectorAll('#pieces button')) btn.disabled = !course.canPlace(btn.dataset.id);
+  for (const btn of document.querySelectorAll('#pieces button')) btn.classList.toggle('nofit', !course.canPlace(btn.dataset.id));
   const names = course.placed.map((p) => p.id).join(' > ');
   document.getElementById('info').textContent =
-    `${names} > finish\n${course.cells.length} cells, ${Math.round(course.length)} m, ` +
+    `${names} > finish\n${course.cells.length} cells, ${Math.round(course.length)} m, ${course.hazards.length} hazards, ` +
     `${course.itemBoxes.length} item box spots, ${course.samples.length} samples.\n${text}`;
   if (frame) frameCourse();
 }
@@ -62,9 +67,54 @@ for (const p of PIECES) {
   const b = document.createElement('button');
   b.dataset.id = p.id;
   b.innerHTML = `${p.name}<small>${p.id}: ${p.moves.join(' ')}</small>`;
-  b.onclick = () => course.addPiece(p.id) && refresh({ frame: true });
+  b.onclick = () => {
+    if (!course.addPiece(p.id)) return;
+    refresh({ frame: true });
+    course.showGhost(p.id); // still hovering: show where the same piece would go next
+  };
+  b.onmouseenter = () => course.showGhost(p.id);
+  b.onmouseleave = () => course.showGhost(null);
   piecesEl.appendChild(b);
 }
+// Hazard cursor: pick a type, step along the cells, place.
+const hazardsEl = document.getElementById('hazards');
+let cursorType = null;
+let cursorCell = -1;
+function moveCursor(step) {
+  if (!cursorType) return;
+  const n = course.cells.length;
+  cursorCell = THREE.MathUtils.clamp(cursorCell + step, 0, n - 1);
+  const ok = course.showHazardCursor(cursorCell, cursorType);
+  refresh({ text: `Cursor: ${cursorType} on cell ${cursorCell} (${ok ? 'allowed' : 'not allowed'}).` });
+}
+for (const type of HAZARD_IDS) {
+  const b = document.createElement('button');
+  b.textContent = type;
+  b.onclick = () => {
+    cursorType = type;
+    hazardsEl.querySelectorAll('button').forEach((x) => x.classList.toggle('picked', x === b));
+    cursorCell = course.hazardCells(type)[0] ?? 0;
+    moveCursor(0);
+  };
+  hazardsEl.appendChild(b);
+}
+document.getElementById('prev').onclick = () => moveCursor(-1);
+document.getElementById('next').onclick = () => moveCursor(1);
+document.getElementById('place').onclick = () => {
+  if (!cursorType) return;
+  const h = course.placeHazard(cursorType, cursorCell);
+  refresh({ text: h ? `Placed ${cursorType} on cell ${cursorCell}.` : `Cannot place ${cursorType} on cell ${cursorCell}.` });
+  moveCursor(0);
+};
+document.getElementById('random-all').onclick = () => {
+  const placed = [];
+  for (const t of HAZARD_IDS) {
+    const free = course.hazardCells(t);
+    const cell = free[Math.floor(Math.random() * free.length)];
+    if (cell !== undefined && course.placeHazard(t, cell)) placed.push(`${t} on cell ${cell}`);
+  }
+  refresh({ text: placed.length ? `Placed ${placed.join(', ')}.` : 'No free cell left.' });
+};
 document.getElementById('hand-btn').onclick = () => {
   const hand = drawHand(course);
   document.getElementById('hand').textContent = `Hand: ${hand.pieces.join(', ') || '(no piece fits)'} + hazard ${hand.hazard}`;
@@ -84,6 +134,12 @@ document.getElementById('reset').onclick = () => {
   refresh({ frame: true });
 };
 document.getElementById('cells').onclick = () => course.showCells((cellsOn = !cellsOn));
+// Downloads the cell meshes, stone textures and world data for the Unreal port (see exportUnreal.js).
+document.getElementById('export').onclick = async () => {
+  const { downloadForUnreal } = await import('./exportUnreal.js');
+  const names = await downloadForUnreal();
+  refresh({ text: `Exported ${names.length} files for Unreal.` });
+};
 
 // ---- Mouse probe: onTrack and progressAt under the cursor
 const ray = new THREE.Raycaster();
@@ -105,18 +161,41 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   document.getElementById('probe').textContent =
     `${on ? 'ON the path' : 'off: LAVA'}  (${course.distanceToCentre(hit).toFixed(2)} m from centre, limit ${(0.44 * CELL).toFixed(2)})\n` +
     `progress: cell ${p.segment}, ${p.along.toFixed(1)} m into it, ${p.total.toFixed(1)} m total`;
+  probeAt = hit.clone();
 });
+let probeAt = null;
+const effects = [];
+function probeHazards() {
+  if (!probeAt) return;
+  const list = course.hazardsAt(probeAt, effects).map((e) => `${e.hazard.type}: ${e.type}` + (e.factor ? ` x${e.factor}` : ''));
+  const geysers = course.hazards.filter((h) => h.type === 'geyser').map((h) => `cell ${h.cell} ${h.phase}`);
+  document.getElementById('effects').textContent =
+    `hazard under mouse: ${list.join(', ') || 'none'}` + (geysers.length ? `\ngeysers: ${geysers.join(', ')}` : '');
+}
 
 const f = gui.addFolder('World (B)');
 f.add(lighting.sun, 'intensity', 0, 6).name('sun');
+post.addGui(f);
+embers.addGui(f);
+f.add(course.lavaLook, 'flow', 0, 2).name('lava flow');
+const pathLook = { bumps: 1, normalMap: true };
+f.add(pathLook, 'bumps', 0, 3).name('path bumps').onChange((v) => getPathMaterial().normalScale.set(v, v));
+f.add(pathLook, 'normalMap').name('path normal map').onChange((on) => {
+  const m = getPathMaterial();
+  m.normalMap = on ? stoneNormal : null;
+  m.needsUpdate = true; // the shader changes when a map is added or removed
+});
+f.add(course.lavaLook, 'glow', 0, 2).name('lava glow');
 
 loop.add((dt, time) => {
   course.update(dt, time);
+  embers.update(dt, time, controls.target);
   boxes.children.forEach((b, i) => (b.rotation.y = time * 1.5 + i));
+  probeHazards();
   controls.update();
   lighting.follow(controls.target);
 });
 loop.start();
 refresh({ frame: true });
 
-if (import.meta.env.DEV) window.__world = { course, scene, camera, controls, drawHand };
+if (import.meta.env.DEV) window.__world = { exportUnreal: () => import('./exportUnreal.js'), course, scene, camera, controls, drawHand, post, embers, lighting, pathLook };

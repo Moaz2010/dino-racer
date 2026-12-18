@@ -1,6 +1,5 @@
-// OWNER: B (world and graphics). Sample custom ShaderMaterial: a scrolling lava strip.
-// This is the starting point for the graded "custom shader". Ideas to grow it:
-// vertex waves, a lava texture or normal map, emissive bloom (post-processing), a water variant.
+// OWNER: B (world and graphics). Custom lava ShaderMaterial: swirling molten lava with dark crust plates and
+// glowing cracks (domain-warped fractal noise, no textures). Used for strips and for the big lava floor.
 import * as THREE from 'three';
 
 const vertexShader = /* glsl */ `
@@ -40,6 +39,12 @@ const fragmentShader = /* glsl */ `
   float fbm(vec2 p) {
     float v = 0.0, a = 0.5;
     for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
+    return v;
+  }
+  // Ridged noise: bright thin lines where the noise crosses 0.5 (the glowing cracks between crust plates).
+  float cracks(vec2 p) {
+    float v = 0.0, a = 0.6;
+    for (int i = 0; i < 3; i++) { v += a * pow(1.0 - abs(noise(p) * 2.0 - 1.0), 8.0); p *= 2.1; a *= 0.5; }
     return v;
   }
 
@@ -92,6 +97,7 @@ const fragmentShader = /* glsl */ `
     vec3 color = mix(crust, glow, crack);
     color += uHot * core * heat * heat * 1.2 * uGlow; // white-hot seams in the hottest spots (these bloom)
     gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
