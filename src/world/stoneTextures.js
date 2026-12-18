@@ -41,7 +41,7 @@ export function getStoneTextures() {
       height[y * SIZE + x] = h;
 
       // Base colour: warm grey-brown stones (no red, blue, yellow or green: player colours), dark mortar.
-      const edge = edgeDarken(x / (SIZE - 1)); // dark rock along both edges of the path
+      const edge = 1; // was edgeDarken(...): the path now uses world-space UVs and the rock walls mark its edges
       const shade = 0.75 + 0.25 * inside;
       const v = 120 + id * 50;
       const stone = [v + 12, v + 2, v - 14];

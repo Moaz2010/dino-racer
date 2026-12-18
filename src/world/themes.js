@@ -15,7 +15,7 @@ export const THEMES = {
     skyTop: 0x0e0606, skyHorizon: 0x4a1a10,
     name: 'Volcano',
     blurb: 'Basalt road over a lake of lava',
-    floor: { crust: [0.05, 0.032, 0.03], cool: [0.62, 0.07, 0.01], hot: [1.0, 0.62, 0.16], glow: 1, buildGlow: 0.3, flow: 0.04, seam: 1, scale: 9 },
+    floor: { crust: [0.05, 0.032, 0.03], cool: [0.62, 0.07, 0.01], hot: [1.0, 0.62, 0.16], glow: 0.85, buildGlow: 0.3, flow: 0.04, seam: 1, scale: 9 },
     sky: 0x1a0c0a,
     fog: [140, 420],
     hemi: { sky: 0xb9a6ff, ground: 0xff5a1a, intensity: 1.05 },

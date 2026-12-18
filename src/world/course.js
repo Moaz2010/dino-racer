@@ -595,10 +595,11 @@ function buildPath(samples, theme) {
     r.copy(s.pos).addScaledVector(s.side, HALF);
     lb.copy(l).addScaledVector(s.side, -0.9);
     rb.copy(r).addScaledVector(s.side, 0.9);
-    const v = dist / (HALF * 2);
     const t0 = top.pos.length / 3;
     top.pos.push(l.x, PATH_Y, l.z, r.x, PATH_Y, r.z);
-    top.uv.push(0, v, 1, v);
+    // World-space (planar) UVs, one texture tile per path width: the stones keep one size everywhere. Along-the-road
+    // UVs squeezed the whole texture into a fan on the inside of every corner (finishing pass, Fri 18).
+    top.uv.push(l.x / (HALF * 2), -l.z / (HALF * 2), r.x / (HALF * 2), -r.z / (HALF * 2));
     if (i > 0) top.idx.push(t0 - 2, t0 - 1, t0, t0 - 1, t0 + 1, t0);
     // walls: left top, left bottom, right top, right bottom
     const w0 = wall.pos.length / 3;

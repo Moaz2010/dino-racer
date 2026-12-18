@@ -16,8 +16,9 @@ const loop = createLoop({ renderer, scene, camera, stats, render });
 
 // ---- World (B): the grid course over a lava floor. Gameplay grows it every round (course.addPiece).
 const lighting = createLighting(scene);
-// Start track: 8 straight cells + 16 random pieces (about 45 cells), so the first race lasts about half a minute.
-const course = createCourse(scene, { startPieces: 16 });
+// Start track: 8 straight cells + 20 random pieces (about 55 cells, 650 m), so the first race lasts about half a
+// minute; every round adds the players' pieces on top.
+const course = createCourse(scene, { startPieces: 20 });
 const fB = gui.addFolder('World (B)');
 fB.add(lighting.sun, 'intensity', 0, 6).name('sun');
 

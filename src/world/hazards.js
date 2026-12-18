@@ -41,7 +41,9 @@ function shared() {
   if (M) return M;
   const keep = (o) => ((o.userData.keep = true), o);
   M = {
-    tar: keep(new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.08, metalness: 0.4 })),
+    // Glossy purple-brown, not black: from the high camera a black disc read as a hole in the world (play-test).
+    tar: keep(new THREE.MeshStandardMaterial({ color: 0x4a2a52, emissive: 0x1c0824, roughness: 0.12, metalness: 0.2 })),
+    tarRim: keep(new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9, flatShading: true })),
     bark: keep(new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.95, flatShading: true })),
     rings: keep(new THREE.MeshStandardMaterial({ color: 0xc79a62, roughness: 0.8 })),
     rock: keep(new THREE.MeshStandardMaterial({ color: 0x2e2724, roughness: 0.9, flatShading: true })),
@@ -99,6 +101,10 @@ function tar(pos, s, def) {
   pool.scale.setScalar(def.radius);
   pool.receiveShadow = true;
   object.add(pool);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(def.radius, 0.22, 5, 36), m.tarRim); // a dry crusty edge
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.05;
+  object.add(rim);
   const bubbles = [];
   for (let i = 0; i < 6; i++) {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), m.tar);

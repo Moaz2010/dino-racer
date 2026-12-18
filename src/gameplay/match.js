@@ -24,9 +24,10 @@ import { THEMES, THEME_ORDER, getTheme } from '../world/themes.js';
 import { connectedDevices, deviceLabel, readDevice, pressed, keyPressed, pollGamepads, endControlsFrame, padStick } from './controls.js';
 
 const SEATS = 4;
+const PHYSICS_STEP = 1 / 60; // seconds per physics step (see updateRace)
 const DEFAULT_SPECIES = ['raptor', 'triceratops', 'pteranodon', 'trex'];
 const AI_SKILL = [0.93, 0.9, 0.88, 0.91];
-const OFFSCREEN_GRACE = 0.4; // seconds past the screen edge before you are out (play-test: 0.15 s felt unfair)
+const OFFSCREEN_GRACE = 0.6; // seconds past the screen edge before you are out (play-tests: 0.15 s, then 0.4 s felt unfair)
 const OUT_EDGE = 1.06; // how far past the edge (normalised screen units, 1 = the edge) counts as off screen
 const WARN_FROM = 0.5; // the red edge warning starts when a dino is in the bottom quarter of the screen
 const SCORES_MIN = 2.5; // seconds the scoreboard stays before it can be skipped
@@ -208,7 +209,10 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     const spacing = data.centre.length / Math.max(1, data.centre.count - 1);
     const gap = last < Infinity ? Math.max(0, (lead.trackIndex - last) * spacing) : 0;
     // Before GO the camera looks up the road instead (the start line sits low on screen, the course ahead shows).
-    const extraBehind = state === 'countdown' ? -12 : THREE.MathUtils.clamp(gap - 6, 0, leaderCameraTuning.pack);
+    // In the first seconds the pack is still sorting itself out: the camera may lean back much further, so an early
+    // stumble costs places, not the round (play-test: two dinos were OUT 2 s after GO).
+    const room = raceTime < 6 ? THREE.MathUtils.lerp(40, leaderCameraTuning.pack, raceTime / 6) : leaderCameraTuning.pack;
+    const extraBehind = state === 'countdown' ? -12 : THREE.MathUtils.clamp(gap - 6, 0, room);
     return { point: focus, velocity: lead.vel, heading: data.centre.heading(lead.trackIndex + 6), extraBehind };
   }
   const leaderCam = createLeaderCamera(ruleCam, leaderFocus);
@@ -457,7 +461,12 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     items.reset();
     placeOnGrid();
     rules.reset(racers);
-    for (const r of racers) r.offscreen = 0;
+    for (const r of racers) {
+      r.offscreen = 0;
+      r.brain.stuck = 0; // a brain that was backing out at the end of the last race must not start this one in reverse
+      r.brain.reverse = 0;
+      r.brain.rlIndex = -1;
+    }
     state = 'countdown';
     timer = 3.6; // a short settle, then 3, 2, 1, GO
     lastCount = 4;
@@ -737,6 +746,9 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
         if (ai) {
           const gap = lead && lead !== r ? (lead.trackIndex - r.trackIndex) * 1.5 : 0;
           controls = updateAIControls(r, r.brain, dt, time, data, gap);
+          // An AI sliding towards the bottom edge digs in (up to +25%): AI rivals stay in the fight longer, so a
+          // round is decided by play, not by one AI dropping off after a bump. Humans get no such help.
+          if (r.danger > 0.2) r.speedScale *= 1 + 0.25 * Math.min(1, r.danger);
         } else {
           controls = readDevice(r.device);
           r.speedScale = 1;
@@ -757,14 +769,17 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
             }
           }
         }
-        // No weapons in the first 3.5 s (the first item boxes sit at the start: no grid wipe-outs).
-        const wantItem = items.enabled && raceTime > 3.5 && (ai ? aiWantsItem(r, racers) : pressed(r.device, 'item'));
+        // No weapons in the first 6 s (the first item boxes sit at the start: no grid wipe-outs, no meteor escapes).
+        const wantItem = items.enabled && raceTime > 6 && (ai ? aiWantsItem(r, racers) : pressed(r.device, 'item'));
         if (wantItem) {
           const item = r.item;
           if (items.useItem(r, racers)) stats.weapons[item] = (stats.weapons[item] || 0) + 1;
         }
       }
-      integrateRacer(r, controls, dt, { data, events });
+      // Semi-fixed timestep: physics runs in equal steps of at most 1/60 s, so handling, grip and collisions feel
+      // the same at 30 fps as at 60 fps (a slow laptop frame becomes two small steps, not one big jump).
+      const steps = Math.max(1, Math.ceil(dt / PHYSICS_STEP - 1e-6));
+      for (let k = 0; k < steps; k++) integrateRacer(r, controls, dt / steps, { data, events });
       if (racing) {
         const ev = rules.update(r, raceTime);
         if (ev === 'finish' && r === rules.winnerByFinish) {
@@ -800,10 +815,11 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       r.danger = 0;
       if (r.out || r.finished || r.sink > 0 || !racing) continue;
       r.danger = edgeDanger(r.position);
-      danger = Math.max(danger, Math.min(1, r.danger) * (r.isHuman ? 1 : 0.6));
-      if (raceTime <= 1.5 || ending >= 0) continue;
+      danger = Math.max(danger, Math.min(1, r.danger) * (r.isHuman ? 1 : 0.25)); // the red edge glow is for players
+      if (raceTime <= 4 || ending >= 0) continue;
       r.offscreen = onScreen(r.position) ? 0 : r.offscreen + dt;
-      if (r.offscreen > OFFSCREEN_GRACE) knockOut(r, 'off screen');
+      // Early in the race a dino gets longer to fight its way back onto the screen.
+      if (r.offscreen > (raceTime < 12 ? 1.5 : OFFSCREEN_GRACE)) knockOut(r, 'off screen');
     }
     if (post) {
       post.danger = THREE.MathUtils.damp(post.danger, danger, 8, dt);
@@ -876,6 +892,10 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     },
     get raceTime() {
       return raceTime;
+    },
+    /** Which view is shown ('shared' or 'orbit') and the orbit angle (tests, tools). */
+    get view() {
+      return { mode: camMode, yaw: orbitCam.state.yaw };
     },
     /** What the sun's shadow box should follow. */
     get focus() {

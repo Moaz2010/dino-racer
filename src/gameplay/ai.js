@@ -7,6 +7,9 @@ import { tuning } from './racer.js';
 
 const target = new THREE.Vector3();
 const probe = new THREE.Vector3();
+// Scratch vectors for the per-frame checks below (no allocations every frame: no garbage-collector hitches).
+const fwdTmp = new THREE.Vector3();
+const toTmp = new THREE.Vector3();
 /** Corner speeds (m/s) the AI slows to: gentle bends .. sharp corners and S-bends. */
 export const AI_CORNER = { fast: 25, slow: 13 }; // scaled with the 30 m/s top speed (was 30 / 17)
 const AVOID = new Set(['tar', 'bones', 'geyser', 'lava', 'stomper', 'log', 'bumper']);
@@ -169,10 +172,10 @@ export function aiWantsShove(racer, racers, data, dt, raceTime) {
   // Not in the first 6 s: at 2.5 s one AI shove used to knock three dinos off the start straight at once.
   if (racer.shoveCooldown > 0 || racer.stun > 0 || raceTime < 6 || racer.fresh > 1.5) return false;
   const reach = tuning.shoveRange * (racer.species.shoveReach || 1);
-  const fwd = racer.forward(new THREE.Vector3());
+  const fwd = racer.forward(fwdTmp);
   for (const r of racers) {
     if (r === racer || r.out || r.sink > 0 || r.ghost > 0 || r.fresh > 0) continue;
-    const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
+    const to = toTmp.subVectors(r.position, racer.position).setY(0);
     const dist = to.length();
     if (dist > reach || dist < 0.01) continue;
     to.normalize();
@@ -191,11 +194,11 @@ export function aiWantsShove(racer, racers, data, dt, raceTime) {
 export function aiWantsItem(racer, racers) {
   if (!racer.item || racer.stun > 0 || racer.sink > 0) return false;
   if (racer.itemHeld > 8) return true; // do not hoard
-  const fwd = racer.forward(new THREE.Vector3());
+  const fwd = racer.forward(fwdTmp);
   let near = 0;
   for (const r of racers) {
     if (r === racer || r.out || r.sink > 0) continue;
-    const to = new THREE.Vector3().subVectors(r.position, racer.position).setY(0);
+    const to = toTmp.subVectors(r.position, racer.position).setY(0);
     const dist = to.length();
     const ahead = to.dot(fwd);
     if (dist < 14) near++;

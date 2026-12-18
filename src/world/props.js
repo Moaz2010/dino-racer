@@ -150,7 +150,7 @@ export function buildProps(theme, samples, distanceToCentre, half) {
   const p = new THREE.Vector3();
   for (let ix = Math.floor(box.min.x / STEP); ix <= box.max.x / STEP; ix++) {
     for (let iz = Math.floor(box.min.z / STEP); iz <= box.max.z / STEP; iz++) {
-      if (hash(ix, iz, 0) > 0.42) continue; // density
+      if (hash(ix, iz, 0) > 0.34) continue; // density
       p.set((ix + hash(ix, iz, 1) * 0.8) * STEP, 0, (iz + hash(ix, iz, 2) * 0.8) * STEP);
       let roll = hash(ix, iz, 3) * total;
       let k = 0;
@@ -173,7 +173,7 @@ export function buildProps(theme, samples, distanceToCentre, half) {
         mesh.setMatrixAt(i, M4.multiplyMatrices(inst, pt.matrix));
       });
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.castShadow = pt.shadow && kind.tall;
+      mesh.castShadow = false; // scenery: no shadow pass (it cost fps on laptop GPUs); it still receives shadows
       mesh.receiveShadow = pt.shadow;
       mesh.computeBoundingSphere();
       group.add(mesh);

@@ -27,7 +27,7 @@ const EGG_LIFE = 3;
 const EGG_BLAST = 4; // blast radius in metres
 const SWIPE_RANGE = 4.2;
 const ROAR_RANGE = 14;
-const METEOR_TIME = 2.2;
+const METEOR_TIME = 1.5; // was 2.2 s: one meteor at the start used to decide the whole round (play-test, Fri 18)
 
 export function createItems(scene, data, sound, feel = {}) {
   const fx = feel.fx;

@@ -26,7 +26,7 @@ fs.mkdirSync(out, { recursive: true });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push('console: ' + m.text()));
-  await page.goto('http://localhost:5173/' + (query ? '?' + query : ''), { waitUntil: 'commit' });
+  await page.goto((process.env.BASE || 'http://127.0.0.1:5173/') + '?debug' + (query ? '&' + query : ''), { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__game && window.__game.match, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: path.join(out, '00-lobby.png') });
@@ -75,9 +75,9 @@ fs.mkdirSync(out, { recursive: true });
     // Up to 3 shots per state per round, spaced out.
     const key = s.state + s.round;
     stateShots[key] = stateShots[key] || 0;
-    const due = { build: [0.8, 3.5, 7], countdown: [1.2], race: [3, 9, 16], scores: [1.8], final: [2] }[s.state] || [];
+    const due = { build: [0.8, 3.5, 7], countdown: [1.2], race: (process.env.RACESHOTS || '3,9,16').split(',').map(Number), scores: [1.8], final: [2] }[s.state] || [];
     const age = s.state === 'race' ? s.raceTime : (Date.now() - t0) / 1000 - Number(log.at(-1).t);
-    if (s.round <= 2 && stateShots[key] < due.length && age > due[stateShots[key]]) {
+    if (s.round <= Number(process.env.MAXR || 2) && s.round >= Number(process.env.MINR || 1) && stateShots[key] < due.length && age > due[stateShots[key]]) {
       const name = `${String(shot++).padStart(2, '0')}-r${s.round}-${s.state}-${stateShots[key]}.png`;
       await page.screenshot({ path: path.join(out, name) });
       stateShots[key]++;

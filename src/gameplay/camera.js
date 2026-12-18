@@ -61,7 +61,7 @@ export function createChaseCamera(camera, getTarget) {
 // The leader sits a little above the middle, which leaves about 27 m of road behind it on screen: that is the
 // room the pack has before it drops off the bottom edge and is out (match.js warns with a red edge glow first).
 // Play-test change (17 Dec): the old 66 m top-down camera made the dinos specks; this one is about 2.5x closer.
-export const leaderCameraTuning = { height: 37, back: 20, behind: 6, pack: 13, lead: 0.2, follow: 4.5, turnLag: 1.6, fov: 45 };
+export const leaderCameraTuning = { height: 37, back: 20, behind: 6, pack: 18, lead: 0.2, follow: 4.5, turnLag: 1.6, fov: 45 };
 
 const focusTmp = new THREE.Vector3();
 const shakeTmp = new THREE.Vector3();
