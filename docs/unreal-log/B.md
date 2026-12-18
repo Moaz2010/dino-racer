@@ -28,6 +28,25 @@ Pass 1 (works, simple looks):
 - [x] 4. Hazards: `World/Hazards/BP_Hazard_Base` + tar, boostpad, log, bumper, geyser (BPI_Hazard GetHit from
   DT_Hazards, OnRacerHit reactions), HazardsAt. (tested by the bench: tar Slow, geyser Launch only while erupting,
   bumper Knock with push, no runtime errors in the log.)
+Overnight list (docs/agents/overnight-2026-12-19.md, B prompt):
+- [x] N1. C's report: usage flags Instanced Static Meshes + Nanite on every World material (M_Stone, M_Checker,
+  M_Ghost, M_Flat, M_Floor, M_Glow, M_Kerb, M_Boost, M_HazardFX, M_Lip, M_Chevron, M_Banner and the imported M_Stone
+  / M_Checker copies in Meshes/Track), Nanite off on the 4 track_cell meshes. The cell meshes' own slots now point
+  at World/Materials/MI_Stone_Volcano and M_Checker, so any course using them (C's stub too) shows the cobbles
+  instead of the white import material. Stone texture with world-aligned UVs: done (pass 2, item 5).
+- [x] N2. Track pieces that read as built (`img/B-6-track-dressing.png`), always on, BPI_Track unchanged:
+  rock lips on both edges (lateral 540 to 616 cm, 14 cm above the road down into the lava, dark rock that glows
+  in the theme colour where it meets the lava), closing lips behind the start and past the finish, 3 chevron
+  boards on the outside lip of every corner (arrows along the driving direction), item box pads (dark disc with a
+  glowing rim) under every GetItemBoxSpots spot, a start arch 3.6 m ahead of the grid (theme stripes banner) and
+  a finish arch on the finish line (checkered banner). All of it no collision and no shadow on the road, themed
+  in ApplyTheme. Seamless joins: the road texture fix (item 5).
+- [ ] N3. Checkpoint gate art (World/Props/BP_CheckpointGate).
+- [ ] N4. Lava and world: lava floor animation check, rock walls under the road, volcano backdrop, dusk lighting
+  and fog in L_Race, embers.
+- [ ] N5. Hazard FX (Niagara): geyser warning and eruption, tar bubbles, boost glow, bumper pop.
+- [ ] N6. Performance: 4 dinos on a 300 m course at about 60 fps.
+
 Pass 2 (looks):
 - [x] 5. Materials: M_Stone (world-space cobbles, theme tint, glowing foot), M_Checker, M_Floor (port of the web
   lava shader as a Custom HLSL node, 4 theme instances), M_Kerb, M_Glow, M_Flat, M_Ghost, M_Boost (scrolling
@@ -63,6 +82,9 @@ Pass 3:
 
 - Hazard looks follow the web hazards.js (same colours and animation timings); the geyser column is orange-red,
   never yellow (yellow is a player colour).
+
+- Dressing pieces are visual only (NoCollision): racers stay governed by GetTrackInfo's OnTrackHalfWidth (528 cm),
+  the lip starts at 540 cm so it never sits on the drivable part.
 
 ## Requests for A/B/C
 
