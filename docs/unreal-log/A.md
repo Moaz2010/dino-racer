@@ -4,6 +4,27 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: realistic dinos (Youssef asked: "as real as possible")
+* **Smooth high-detail meshes** `Dinos/Meshes/SK_<species>_HD` (made with Geometry Script from the imported dinos, which
+  stay untouched): the web models are triangle soups (every triangle separate, hence the facets); the copies are
+  welded, smooth-shaded (normals split only above 50 degrees, so horns, teeth, claws and plates stay crisp) and PN
+  tessellated x2 (curved surfaces, 9 900 to 18 900 triangles), bone weights transferred from the originals, same
+  skeleton, so the animation Blueprints and montages work unchanged.
+* **Skin material** `Dinos/Materials/M_DinoSkin` (same parameters as M_Dino, so BPC_DinoVisual, ghost and flash work):
+  procedural 3D scales (bump + darker grooves + glossier scale tops) and mottled patches computed on the bind pose
+  (they do not slide when the dino moves), lighter belly and darker back, Subsurface Profile shading, natural colour
+  toning (`Natural`, per-species `EarthTint`) that keeps a hint of each species colour. Accent parts keep the player
+  colour (less toned). MIs: `MI_DinoSkin_Body_<species>`, `MI_DinoSkin_Accent_<species>`.
+* `BPC_DinoVisual.Meshes` now points at the HD meshes. To go back to the low-poly look, set the map back to
+  `Meshes/Dinos/dino_<species>` (they still use M_Dino).
+* Tested: all 5 build and render (img/A-hd-raptor.png, A-hd-trex.png, A-hd-stegosaurus.png, before:
+  img/A-hd-before-raptor.png); skinning checked in animation poses with the HD mesh as preview (img/A-hd-trex-win-pose.png):
+  no tearing. M_DinoSkin compiles with no errors. Not yet seen in PIE (L_TestTrack is open in the editor).
+* Limits: the shapes are still the web game's simple primitives (body segments, box plates); only new sculpted
+  models would make them anatomically real. Toned colours are a bit harder to tell apart from the 37 m camera;
+  the player colour on the accent parts is unchanged.
+* Performance: about 15 000 triangles per dino (4 in a race: about 60 000), one material with a small HLSL node.
+
 ### 2026-12-19: A part done (final report)
 **Done and tested**
 * `Dinos/BPC_DinoVisual` implements `BPI_DinoVisual` (SetupDino, SetMotion, PlayAction, SetStatus, SetGhost, Bump);
