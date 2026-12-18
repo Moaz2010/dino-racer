@@ -48,6 +48,26 @@ number; ask Moaz for a new field).
 4. The five hazards with GetHit, then HazardsAt.
 5. Materials, lava, Niagara, themes, L_Race.
 
+## Full scope for an autonomous run (see unreal-autonomous.md)
+
+Everything that belongs to "the world" is yours; finish all of it before stopping:
+* **3D:** track cells (straight, corners, finish) with the stone material; start and finish gates; **guard rails**
+  for `SetWalls(true)` (low wall, kerb-striped top in the theme colours, posts with glowing caps, end walls);
+  **the 5 hazards as real models** (tar pool with a rim, boost pad with chevrons, fallen log, bumper post with a
+  band, lava geyser vent): compose them from engine shapes and your materials if you cannot import better ones;
+  item box stands are C's, item box models are A's. **Theme props** around the course (rocks, plants, bones,
+  cacti, swamp trees) made from engine shapes, instanced, off the road.
+* **Materials:** M_Lava (animated, glowing cracks, HDR for bloom), stone path with normal map, checker finish,
+  boost pad scrolling chevrons, tar gloss with bubbles, geyser warning glow driven by the hazard phase, one material
+  set per theme (volcano, jungle, canyon, swamp).
+* **Effects (Niagara, `World/FX/`):** lava embers, geyser warning and eruption column, tar bubbles, bumper hit
+  flash, boost pad shimmer, ambient theme particles (ash, fireflies, dust, swamp mist). Keep counts low.
+* **Lighting and post:** per theme sky, sun, fog, sky light, post-process (bloom, vignette, colour grade) in
+  `World/Maps/L_Race`, switched by `SetTheme`.
+* **Hazard timing and hit shapes** exactly as `DT_Hazards` (GetHit), each hazard's own reaction in `OnRacerHit`.
+* **Test bench** `World/Maps/L_WorldTest` with `BP_TrackTester` on autopilot along the centre line, reporting
+  OnTrack, Progress and every hazard hit in the log.
+
 ## Done when
 
 The tester can drive the whole course, every BPI_Track function returns the right values, all five hazards report

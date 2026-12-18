@@ -59,6 +59,8 @@ Interfaces in `/Game/DinoRacer/Interfaces`; everything is combined at the end.
 * Every agent working in Unreal reads **`docs/agents/unreal-rules.md`** (folders, contracts, git, merge day), then
   its own guide: A `docs/agents/unreal-dinos-youssef.md`, B `docs/agents/unreal-world-adham.md`,
   C `docs/agents/unreal-gameplay-moaz.md`. Each guide has a first prompt to paste.
+* Agents left to work on their own follow `docs/agents/unreal-autonomous.md` and log to
+  `docs/unreal-log/<A|B|C>.md`.
 * Never re-run the kit scripts or edit the shared base (`Data/`, `Input/`, `Interfaces/`): ask Moaz (C).
 * Background: `docs/handoff/2026-12-18-unreal-setup-moaz.md` (what was set up and fixed on 18 Dec).
 

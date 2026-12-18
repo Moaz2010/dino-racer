@@ -47,6 +47,19 @@ ever calls the interface. It must work with no other code from you.
    (about 37 m up); improve them if you like and re-import into the same path.
 6. Optional: Pteranodon `glide` clip; a win pose for the final podium.
 
+## Full scope for an autonomous run (see unreal-autonomous.md)
+
+Everything that belongs to "the dinos" is yours; finish all of it before stopping:
+* **3D:** all 5 dinos in game with their accent colour; better `weapon_egg`, `weapon_meteor`, `item_box` if the
+  imported ones read badly from 37 m (you may compose them from engine shapes in a Blueprint, or improve the mesh
+  and re-import into the same path). A matching **dino stand** for the final podium is welcome (`Dinos/Props/`).
+* **Animation:** every action and status in BPI_DinoVisual blends cleanly (no pops), run speed matches movement
+  (no foot sliding at 3010 cm/s top speed), lean on steer, drift pose, boost pose, glide for the Pteranodon.
+* **Effects on the dino itself** (Niagara or materials in `Dinos/FX/`): running dust, ghost blink, stun stars or
+  swirl above the head, hit flash, sinking bubbles, knockout pop, win sparkle. Gameplay effects in the world
+  (explosions, shockwaves, boost flame, drift sparks, lava splash, confetti) are C's, not yours.
+* **Showroom** `Dinos/Maps/L_DinoShowroom` cycling every species, action and status by itself (your test bench).
+
 ## Done when
 
 Every species shows every action and status correctly in the showroom, from the top-down race camera height too,

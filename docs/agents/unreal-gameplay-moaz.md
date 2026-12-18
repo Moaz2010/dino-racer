@@ -44,6 +44,24 @@ every rule and number: `unreal-kit/blueprints/BP_DinoPawn.md`, `BP_CouchControll
 9. [ ] Up to 4 local players (keyboards K1 to K4 + pads), AI for empty seats.
 10. [ ] HUD and menus (lobby, cards, scores, final), sounds.
 
+## Full scope for an autonomous run (see unreal-autonomous.md)
+
+Everything that belongs to "the game" is yours; finish all of it before stopping:
+* **Mechanics:** every task above, with the web numbers (Data Tables), walls on/off rule (`BPI_Track.SetWalls`,
+  bounce from `GetTrackInfo` Lateral), world picker (`SetTheme`), items on/off, pause, mute.
+* **Weapons complete:** item box actor (spin, bob, pickup, respawn 3 s, uses A's `item_box` mesh), the HUD weapon
+  chip, all 4 weapons with their own visuals and hits: Egg Bomb (real projectile arc, aim assist, explosion),
+  Tail Swipe (side arc), Roar Wave (expanding ring, close = spin, far = push), Speed Meteor (meteor above the dino,
+  1.5 s boost, rams); AI weapon use rules from `DT_Weapons AIRule`.
+* **Gameplay effects (Niagara, `Gameplay/FX/`):** egg explosion, shockwave rings (roar, shove, bumper), boost flame,
+  drift sparks, lava splash on a fall, OUT burst, item pickup pop, confetti on the winner, speed lines, camera
+  shake and FOV punch, slow motion on the winning finish (web `effects.js`, `match.js`).
+* **Sounds** (MetaSounds or simple synth, no downloads): engine/run loop, shove, each weapon, hit, splash, OUT,
+  countdown beeps, win, UI clicks; music optional. Web reference: `sound.js`, `music.js`.
+* **UI (UMG):** lobby (join with shove key or pad A, pick dino, options: walls, world, items), build cards and
+  hazard placing, countdown, race HUD (positions, weapon chip, edge warning), scoreboard, final screen.
+* **Self-test:** an autopilot match (4 AI seats) that plays rounds to 10 by itself and logs each round.
+
 ## Done when
 
 A full match plays on the stubs with 4 seats (humans and AI), every rule and weapon matches the web game, 0

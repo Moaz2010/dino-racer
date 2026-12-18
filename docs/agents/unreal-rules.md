@@ -1,8 +1,8 @@
 # Unreal: rules for every agent (A, B and C)
 
 Read this before your own Unreal guide (`unreal-dinos-youssef.md`, `unreal-world-adham.md`,
-`unreal-gameplay-moaz.md`). It explains how three people build three separate Unreal projects that snap together
-at the end.
+`unreal-gameplay-moaz.md`). When you work without the person watching, also read `unreal-autonomous.md`. This
+page explains how three people build three separate Unreal projects that snap together at the end.
 
 ## The plan in one paragraph
 
@@ -40,7 +40,7 @@ All in `/Game/DinoRacer/Interfaces`. Open them in the editor to see every input 
   `GetSpawnTransforms`, `GetTrackInfo(Location, HintSample) -> OnTrack, Progress, SampleIndex, CentreLocation,
   RoadDirection, Lateral`, `PointAtProgress`, `GetFinishProgress`, `GetRacingLine`, `GetItemBoxSpots`,
   `HazardsAt(Location) -> Array of S_HazardHit`; build phase `DrawHand`, `ShowGhost`, `AddPiece`, `GetHazardCells`,
-  `ShowHazardCursor`, `PlaceHazard`, `GetCellCount`, `GetCellCentre`; looks `SetTheme`.
+  `ShowHazardCursor`, `PlaceHazard`, `GetCellCount`, `GetCellCentre`; looks `SetTheme`, `SetWalls`.
 * **BPI_Hazard** (B implements on every hazard actor): `GetHit(Location) -> S_HazardHit`, `OnRacerHit(Racer)`.
 * **S_HazardHit**: `Hit, Effect (Slow|Boost|Wall|Knock|Launch), HazardRow, Push, Dir, SpeedMult, Duration,
   Strength, ForceMult, Stun, Hazard`.
