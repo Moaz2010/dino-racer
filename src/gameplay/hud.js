@@ -394,8 +394,10 @@ export function createHud(handlers) {
       $('finalBars').innerHTML = scoreRows(racers, winner);
     },
     /** Update only the hint line under the scoreboard. */
-    scoresHint(text) {
-      $('scoresHint').textContent = text;
+    scoresHint(text, matchPoint = false) {
+      const el = $('scoresHint');
+      if (el.textContent !== text) el.textContent = text;
+      el.classList.toggle('g-matchpt', matchPoint); // "X reaches 10!": the headline moment, an ember pill
     },
     pop(text, pos, camera, color = '#fff', big = false) {
       const el = document.createElement('div');

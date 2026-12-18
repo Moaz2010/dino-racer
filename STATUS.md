@@ -115,7 +115,10 @@ Moaz's list after playing the live build. A fresh agent continues from here (tic
    world, phone 390 lobby/build/race, 36 hands checked (all 3 playable cards), every piece type played by P1,
    mouse drops and refused clicks; 47 to 57 fps (GPU shared). Deployed (dino-racer-xi.vercel.app, index-BAKXHqdP).
    docs/submission/img and the report PDF regenerated (13-final.png, 14-boostpad.png added).
-   Open: danger vignette strength, confetti shape, phone lobby hero, Roar Wave ring size (review notes).
+   Independent Opus designer re-score on the live build: every key screen 4 or more except Scores delight (3)
+   and phone lobby (3); both then fixed (ember "X reaches 10!" pill, "still in the race", tighter phone
+   seats, softer danger glow x0.6) and redeployed (index-B0dHuliL), not re-scored by the reviewer.
+   Open (minor): confetti reads as dots, Roar Wave ring size, volcano rock tops bloom white in the build view.
 
 ### Course requirements map (for the report and the demo)
 | Requirement | Where |

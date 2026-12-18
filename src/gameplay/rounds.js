@@ -88,7 +88,7 @@ export function createRoundRules(data) {
         r.round.points = pts;
         r.score += pts;
         r.round.result = i === 0 ? (r === winnerByFinish ? 'finished first' : r.out ? 'last one out' : 'last one standing')
-          : r.out ? `out (${r.round.outCause})` : 'still racing';
+          : r.out ? `out (${r.round.outCause})` : 'still in the race';
       });
       if (racers.length === 1 && !winnerByFinish) {
         order[0].score -= order[0].round.points; // solo: only finishing scores

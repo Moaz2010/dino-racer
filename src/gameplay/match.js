@@ -963,7 +963,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     }
     if (post) {
       // The red edge glow belongs to the shared screen; in the chase view the name tags still pulse instead.
-      post.danger = THREE.MathUtils.damp(post.danger, camMode === 'orbit' ? 0 : danger, 8, dt);
+      post.danger = THREE.MathUtils.damp(post.danger, camMode === 'orbit' ? 0 : danger * 0.6, 8, dt); // x0.6: a warning, not a red wash (review)
       const boosting = humans.some((h) => h.boost > 0 && !h.out && h.sink <= 0);
       post.speed = THREE.MathUtils.damp(post.speed, boosting ? 1 : 0, 6, dt);
     }
@@ -993,6 +993,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       matchWinner
         ? `${matchWinner.name} reaches ${TARGET_SCORE}!`
         : ready ? `Round ${round + 1} in ${left} s (shove or Enter to go now)` : `Round ${round + 1} next: a new hand of cards for everyone`,
+      !!matchWinner,
     );
     const skip = ready && (keyPressed('Enter') || keyPressed('Space') || humans.some((h) => pressed(h.device, 'confirm')));
     if (timer > SCORES_AUTO || skip || (settings.autopilot && timer > SCORES_MIN)) {
