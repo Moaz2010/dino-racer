@@ -3,6 +3,17 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: dynamic build camera (task 2 of the C prompt)
+* Each build turn opens on the whole course (about 1 s), then the camera zooms on what the builder is doing: while
+  choosing a card it frames the course end plus the ghost piece; while placing a hazard it follows the cursor cell
+  tightly (about 45 m across) with smooth pan and zoom. When the turn passes it pulls back to the overview.
+* AI builders are now readable to watch: they pick their card at the start of the turn, so its ghost shows while
+  they "think" (1.8 to 2.5 s), and they walk the hazard cursor from the course end to their chosen cell (at most
+  about 2 s) before dropping it, like a human would.
+* Changed: BP_LeaderCamera.PlaceBuild (new Pad and MinH inputs), BP_RoundManager build tick (new vars AIGoal,
+  AILane, AIStep). Autopilot round: 0 errors. Shots: img/C-buildcam-ghost.jpg, img/C-buildcam-cursor.jpg.
+* Not done yet: the builder spotlight on the dino itself (the banner is in the builder's colour for now).
+
 ### 2026-12-19: HUD v2 (task 1 of the C prompt)
 * Build phase: a banner at the top centre in the builder's colour: "P2 PLACE IT" / "P2 BUILDS" / "P4 BUILDS (AI)",
   a key hint for that player's own keys ("Left / Right choose   [Q] play it", "... [Q] drop it"; AI shows
@@ -30,7 +41,7 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
   cursor) and pads map to players 1-4; not yet tested with a physical pad (task 6 of the C prompt).
 
 ## Next session (where to continue)
-Follow the C prompt in `docs/agents/overnight-2026-12-19.md`. Task 1 (HUD v2) is done; continue with task 2. Local notes and DSL
+Follow the C prompt in `docs/agents/overnight-2026-12-19.md`. Tasks 1 (HUD v2) and 2 (build camera) are done; continue with task 3. Local notes and DSL
 sources: `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/CONTINUE.md`.
 
 ### 2026-12-19: A's HD dinos checked in a match, FX ring warning fixed
