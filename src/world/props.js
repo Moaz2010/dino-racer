@@ -92,7 +92,7 @@ function kinds(theme) {
   if (theme === 'swamp') {
     const dead = mat('sdead', { color: 0x3d3430 });
     const stem = mat('sstem', { color: 0xd8d0c0 });
-    const cap = glowMat('scap', [0.9, 0.3, 1.3]); // violet glow caps
+    const cap = mat('scap', { color: 0x5a2a6a, emissive: 0x7a2aa0, emissiveIntensity: 0.9, roughness: 0.5 }); // violet glowing caps
     const reed = mat('sreed', { color: 0x5a6a2a });
     return [
       { tall: true, weight: 3, scale: [0.8, 1.3], y: FLOOR, parts: [

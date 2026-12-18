@@ -717,9 +717,12 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     hud.cursor(b.mode === 'place' ? build.cursorPoint() : null, card?.name || '', build.validCell(b.cursor.cell), b.builder?.color, camera);
     // Build camera: straight down over the whole course, the ghost piece and the hazard cursor included.
     // First a look at the whole course, then the camera settles on its end, where the next piece goes.
+    // The first frame snaps straight to the overhead view: easing up from the low race camera swung the view through
+    // a sideways shot of the horizon for a second (review, Fri 18).
+    const first = buildTime === 0;
     buildTime += dt;
     const tail = buildTime < 1.8 ? 0 : course.samples.length - 11 * data.perCell;
-    placeBuildCamera(camera, course.samples, build.extraPoints(), dt, tail, buildZoom);
+    placeBuildCamera(camera, course.samples, build.extraPoints(), first ? 0 : dt, tail, buildZoom);
     setBuildLook(true);
   }
 

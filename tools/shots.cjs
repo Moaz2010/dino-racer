@@ -15,6 +15,8 @@ async function open(browser, query, size = { width: 1440, height: 900 }) {
   await page.goto(`${BASE}?debug&${query}`, { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__game?.match, null, { timeout: 60000 });
   await page.waitForTimeout(3500);
+  // ?debug is only here for window.__game: hide its fps meter and Tuning panel in the stills.
+  await page.addStyleTag({ content: '.lil-gui, #fps-meter { display: none !important; }' });
   return page;
 }
 const until = (page, fn, t = 90000) => page.waitForFunction(fn, null, { timeout: t });
@@ -60,7 +62,7 @@ const until = (page, fn, t = 90000) => page.waitForFunction(fn, null, { timeout:
     await page.evaluate(() => (window.__game.match.settings.autopilot = true));
     await page.keyboard.press('Enter');
     await until(page, () => window.__game.match.raceTime > 5);
-    await shot(page, `0${8 + i}-race-${w}.png`);
+    await shot(page, `${String(8 + i).padStart(2, "0")}-race-${w}.png`);
     await page.close();
   }
 

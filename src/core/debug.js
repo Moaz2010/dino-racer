@@ -9,6 +9,7 @@ export const DEBUG = new URLSearchParams(location.search).has('debug');
 export function createDebug() {
   const stats = new Stats();
   stats.showPanel(0); // 0 = fps
+  stats.dom.id = 'fps-meter';
   stats.dom.style.left = 'auto';
   stats.dom.style.right = '0px';
   if (DEBUG) document.body.appendChild(stats.dom);

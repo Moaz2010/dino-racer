@@ -63,9 +63,36 @@ A fresh agent can continue from here. Plan, in order (tick as done):
 5b. [x] Performance (Iris Xe laptop): MSAA 4x -> 2x, shadow map 2048 -> 1024, cheaper floor shader noise, pixel
    ratio cap 1.25, adaptive quality ladder (MSAA off, 80% res, bloom off, half-rate shadows). NOTE: other sessions'
    Playwright captures were running on the same GPU, so fps numbers tonight are pessimistic.
-6. [~] Music (music.js, live Web Audio sequencer, a song per world, modes menu/build/race/final) wired; menus
-   polish and gamepad mock test still to do.
-7. [ ] Deploy + game.iqraxis.com domain; submission pack in docs/submission/; design review + fresh play-test.
+6. [x] Music (music.js, live Web Audio sequencer, a song per world, modes menu/build/race/final). Mocked Gamepad
+   API test `node tools/gamepad-test.cjs` (BASE=... for another server): 8/8 pass (2 pads join, D-pad picks a dino,
+   Start, RT drives, Back = chase cam, right stick orbits). Lobby: World button (G), camera chip, footprint favicon,
+   new OG card.
+7. [~] Deployed to https://dino-racer-xi.vercel.app (Fri 18 ~04:30). game.iqraxis.com: DNS already points to Vercel,
+   but the domain is attached to another Vercel project, `amber-rush`; moving it (`vercel domains add
+   game.iqraxis.com dino-racer --force`) was blocked by the auto-mode safety check, so Moaz must OK it (one command,
+   no DNS change). Submission pack (docs/submission/) and an independent design review are being produced by two
+   helper agents; stills in docs/submission/img, before/after in docs/finishing-pass/.
+   Pending source fixes not yet deployed: build camera snaps to overhead on the first frame (no horizon swing),
+   murkier swamp floor.
+
+### Course requirements map (for the report and the demo)
+| Requirement | Where |
+|---|---|
+| Real-time 3D, 30 to 60 fps | Three.js WebGL, adaptive quality ladder in src/core/renderer.js; about 55 fps avg on an Iris Xe laptop |
+| User-controlled camera | C (or pad Back): orbit chase camera on P1, mouse drag / wheel / right stick (camera.js createOrbitCamera) |
+| Light with diffuse/specular | hemisphere + sun (PCF shadows) + rim light (world/lighting.js), MeshStandardMaterial everywhere |
+| Two textured objects / distinct materials | normal + roughness mapped stone path (stoneTextures.js), Voronoi floor shader, emissive walls, glossy tar, props |
+| 3 input types + animation | keyboard (4 slots), mouse (orbit, zoom, card clicks, buttons), gamepad (any number); skeletal dinos, geysers, particles |
+| Clear objective | win rounds (+3/+1), first to 10 points |
+
+### Skill proposal for the A/B gate (not installed)
+From github.com/gamedev-skills/awesome-gamedev-agent-skills: **web-game-playtest** (real-input browser play-tests with
+screenshots and error capture) is the one worth a permanent place; tonight's `tools/playtest.cjs` +
+`tools/gamepad-test.cjs` are a home-made version and found every real bug (start wipe-outs, the boost-pad loop, the
+bumper no-lane trap, instant knockouts). Proposal: run it through `iqraxis-workflow:ab-tester` on a web-game scenario
+before adopting. Practices applied tonight from these sources: measure first, CPU vs GPU bound (perf numbers above),
+semi-fixed physics timestep, pooled particles (already), no per-frame allocations in the AI, named actions per
+device (controls.js already maps keys to actions), stick dead zones, playtest loop with logged metrics.
 Tools: `node tools/playtest.cjs <out> <seconds> [query]` with `npm run dev` running (screenshots + round log + fps).
 
 ## A: Youssef (dinos and animation)
