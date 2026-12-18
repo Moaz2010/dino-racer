@@ -59,7 +59,13 @@ Overnight list (docs/agents/overnight-2026-12-19.md, B prompt):
     builder's theme at BeginPlay and BP_TrackBuilder's BPI_Track SetTheme now calls it too.
   * `World/Maps/L_Race`: one BP_WorldLook + one BP_TrackBuilder, nothing else (no pawn, camera or GameMode).
   * Embers: with the Niagara task (N5).
-- [ ] N5. Hazard FX (Niagara): geyser warning and eruption, tar bubbles, boost glow, bumper pop.
+- [x] N5. Niagara (`World/FX`, `img/B-9-fx.png`): 10 lightweight (stateless) systems, our own settings on the
+  engine's lightweight fountain template, one soft additive sprite material (M_FXSprite):
+  NS_Embers (volcano), NS_Fireflies (jungle), NS_Dust (canyon), NS_Spores (swamp): ambient, 40 to 110
+  particles/s over a 100 m box, two emitters placed at a quarter and three quarters of the course, picked by
+  ApplyTheme; NS_GeyserWarn (sparks while Warning) and NS_GeyserErupt (lava fountain while Active), switched by
+  the geyser's phase; NS_TarBubbles; NS_BoostShimmer; NS_BumperPop (burst on OnRacerHit); NS_GatePass (green
+  burst when a gate turns green). Tested in PIE: all visible, 0 errors in the log.
 - [ ] N6. Performance: 4 dinos on a 300 m course at about 60 fps.
 
 Pass 2 (looks):
@@ -101,6 +107,8 @@ Pass 3:
 - The look uses a sky dome instead of SkyAtmosphere so each theme gets its exact web sky colour (volcano dark red
   dusk, canyon warm, jungle teal, swamp dark green); fog colour = sky colour, so far things melt into the sky.
 - Exposure is fixed (histogram min = max = 0 EV) so the bright lava never pumps the exposure while racing.
+- Niagara: the lightweight emitters are configured from data (spawn rate, shape, velocity, forces, colour, size),
+  so they can be built and tuned by script without the Niagara graph editor; no particle collision, fixed bounds.
 - Dressing pieces are visual only (NoCollision): racers stay governed by GetTrackInfo's OnTrackHalfWidth (528 cm),
   the lip starts at 540 cm so it never sits on the drivable part.
 
