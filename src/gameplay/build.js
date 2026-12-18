@@ -54,8 +54,8 @@ export function createBuild({ scene, course, data }) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.2, 48), markMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.2;
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 26, 32, 1, true), beamMat);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 26, 16, 1, true), beamMat); // a thin light pillar
   beam.position.y = 13;
   const pin = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.6, 4), markMat);
   pin.rotation.x = Math.PI;

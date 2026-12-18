@@ -117,8 +117,9 @@ export function updateAIControls(racer, brain, dt, time, data, gap = 0) {
   if (nearGap) c.throttle = 1;
   c.drift = false;
 
-  // Catch-up: faster when behind the leader (up to +15% at 20 m), so the pack stays on the shared screen.
-  const band = THREE.MathUtils.clamp(gap * 0.0075, 0, 0.15);
+  // Catch-up: faster when behind the leader (up to +22% at about 18 m), so the pack stays on the shared screen.
+  // (Was +15% at 20 m; with the closer camera AI stragglers dropped out too early.)
+  const band = THREE.MathUtils.clamp(gap * 0.012, 0, 0.22);
   racer.speedScale = brain.skill * (1 + band);
 
   // Stuck (against a bone pile, or facing the wrong way)? Back out for a moment.

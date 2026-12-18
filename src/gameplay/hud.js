@@ -321,7 +321,9 @@ export function createHud(handlers) {
       el.textContent = text;
       el.style.color = color;
       $('tags').appendChild(el);
-      pops.push({ el, pos: pos.clone(), age: 0 });
+      // Two pops close together (a double sizzle) stack instead of overlapping.
+      const near = pops.filter((q) => q.age < 0.8 && q.pos.distanceTo(pos) < 10).length;
+      pops.push({ el, pos: pos.clone(), age: 0, lift: near * 3.5 });
     },
     /** Every frame: name tags over the dinos, pops, race panels. */
     update(dt, { camera, racers, round, info, humans, tags: tagsOn = true }) {
@@ -354,7 +356,7 @@ export function createHud(handlers) {
       for (let i = pops.length - 1; i >= 0; i--) {
         const pp = pops[i];
         pp.age += dt;
-        const p = project(pp.pos, camera, 2 + pp.age * 4);
+        const p = project(pp.pos, camera, 2 + (pp.lift || 0) + pp.age * 4);
         const s = pp.age < 0.12 ? 0.4 + (pp.age / 0.12) * 0.9 : 1.3 - Math.min(0.3, (pp.age - 0.12) * 0.6);
         pp.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s}) rotate(${-6 + pp.age * 6}deg)`;
         pp.el.style.opacity = String(Math.max(0, 1 - Math.max(0, pp.age - 0.9) / 0.5));

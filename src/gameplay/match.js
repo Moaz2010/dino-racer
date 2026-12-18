@@ -357,6 +357,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
   }
 
   function startBuild() {
+    items.setVisible(false);
     state = 'build';
     buildTime = 0;
     hud.showScreen(null);
@@ -385,6 +386,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     hud.clearMessages();
     hud.showBuildPanel(false);
     hud.cursor(null);
+    items.setVisible(true);
     items.setSpots();
     items.reset();
     placeOnGrid();

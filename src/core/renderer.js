@@ -94,7 +94,7 @@ export function createRenderer(container) {
 
   // Adaptive quality: if a laptop cannot hold about 55 fps, first render the post chain at a lower resolution,
   // then drop the bloom. Checked over 2 s windows; never steps back up (no flicker between levels).
-  const quality = { level: 0, last: 0, frames: 0, time: 0, start: performance.now() };
+  const quality = { level: 0, bad: 0, last: 0, frames: 0, time: 0, start: performance.now() };
   function adapt() {
     const now = performance.now();
     if (now - quality.start < 5000) return; // skip the first seconds (shaders compile, models load)
@@ -107,7 +107,13 @@ export function createRenderer(container) {
     const ms = quality.time / quality.frames;
     quality.time = 0;
     quality.frames = 0;
-    if (ms < 18.2 || quality.level >= 2 || document.hidden) return;
+    if (ms < 18.2 || document.hidden) {
+      quality.bad = 0;
+      return;
+    }
+    // Only after three slow windows in a row (6 s): a scene change or a shader compile is not a slow laptop.
+    if (++quality.bad < 3 || quality.level >= 2) return;
+    quality.bad = 0;
     quality.level++;
     if (quality.level === 1) composer.setPixelRatio(renderer.getPixelRatio() * 0.75);
     if (quality.level === 2) post.bloom.enabled = false;

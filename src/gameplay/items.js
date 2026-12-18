@@ -72,6 +72,7 @@ export function createItems(scene, data, sound, feel = {}) {
   spot.position.y = -1.1; // the box floats 1.2 m above the road
   spot.name = 'spot';
   boxTemplate.add(spot);
+  let shown = true;
   // Boxes are rebuilt from data.itemSpots whenever the course changes (setSpots), one row per road piece.
   const boxes = [];
   let boxModel = null;
@@ -85,8 +86,11 @@ export function createItems(scene, data, sound, feel = {}) {
       holder.position.copy(pos);
       if (boxModel) {
         holder.children[0].visible = false;
-        holder.add(boxModel.clone());
+        const m = boxModel.clone();
+        m.traverse((o) => (o.castShadow = false)); // dozens of boxes: shadows cost more draw calls than they add
+        holder.add(m);
       }
+      holder.visible = shown;
       scene.add(holder);
       boxes.push({ holder, base: pos.clone(), cooldown: 0 });
     }
@@ -298,6 +302,11 @@ export function createItems(scene, data, sound, feel = {}) {
   return {
     useItem,
     setSpots,
+    /** Show or hide every box (hidden in the build view: a cleaner map, fewer draw calls). */
+    setVisible(on) {
+      shown = on;
+      for (const b of boxes) b.holder.visible = on && b.cooldown <= 0;
+    },
     /** Turn item boxes and weapons on or off ("clean race"). */
     setEnabled(on) {
       enabled = on;
