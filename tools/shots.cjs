@@ -12,7 +12,7 @@ fs.mkdirSync(out, { recursive: true });
 
 async function open(browser, query, size = { width: 1440, height: 900 }) {
   const page = await browser.newPage({ viewport: size });
-  await page.goto(`${BASE}?debug&${query}`, { waitUntil: 'commit' });
+  await page.goto(`${BASE}?test&${query}`, { waitUntil: 'commit' }); // ?test: window.__game, no debug panels
   await page.waitForFunction(() => window.__game?.match, null, { timeout: 60000 });
   await page.waitForTimeout(3500);
   // ?debug is only here for window.__game: hide its fps meter and Tuning panel in the stills.
@@ -50,19 +50,24 @@ const until = (page, fn, t = 90000) => page.waitForFunction(fn, null, { timeout:
   await page.waitForTimeout(1500);
   await shot(page, '06-chase-camera.png');
   await page.keyboard.press('c');
+  await page.evaluate(() => window.__game.match.racers.forEach((r) => (r.score = 8))); // this round decides the match
   await until(page, () => window.__game.match.state === 'scores');
   await page.waitForTimeout(1800);
   await shot(page, '07-scoreboard.png');
+  await until(page, () => window.__game.match.state === 'final');
+  await page.waitForTimeout(2500);
+  await shot(page, '13-final.png');
   await page.close();
 
   // 2. The other worlds, mid-race.
-  for (const [i, w] of ['jungle', 'canyon', 'swamp'].entries()) {
+  // Jungle and canyon with the guard rails on (Walls: On), the swamp with open edges.
+  for (const [i, w] of ['jungle&walls=1', 'canyon&walls=1', 'swamp'].entries()) {
     page = await open(browser, `world=${w}`);
     await page.keyboard.press('q');
     await page.evaluate(() => (window.__game.match.settings.autopilot = true));
     await page.keyboard.press('Enter');
     await until(page, () => window.__game.match.raceTime > 5);
-    await shot(page, `${String(8 + i).padStart(2, "0")}-race-${w}.png`);
+    await shot(page, `${String(8 + i).padStart(2, "0")}-race-${w.split('&')[0]}.png`);
     await page.close();
   }
 

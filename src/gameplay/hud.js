@@ -16,12 +16,13 @@ import { THEMES, THEME_ORDER } from '../world/themes.js';
 
 // Shown on the lobby screen (graded features). B: edit this list as your features land.
 export const GRAPHICS_FEATURES = [
-  'Custom GLSL shaders: lava crust with glowing cracks, boost pads, build ghost, particles',
-  'Post-processing: bloom, vignette, danger glow',
-  'Real-time shadows and lighting',
-  'Course built at run time from road pieces (procedural mesh)',
-  'Animated .glb dinosaurs (skeletal animation)',
-  'Physics-driven Egg Bomb (cannon-es)',
+  'Custom GLSL shaders: one Voronoi floor shader drawn as lava, river, quicksand or tar; boost pads; build ghost',
+  'Post-processing: half-resolution bloom, vignette, danger glow, speed lines',
+  'Real-time PCF shadows; hemisphere, sun and rim lights per world',
+  'Course and guard rails built at run time from road pieces (procedural meshes, instanced posts and props)',
+  'PBR stone path: normal and roughness maps generated in code',
+  'Animated .glb dinosaurs (skeletal animation, player-colour outline)',
+  'Particles in two point-sprite draw calls with a custom shader (sparks, splashes, confetti); physics-driven Egg Bomb (cannon-es)',
 ];
 
 /** CSS gradient that previews a world's floor (lava, river, quicksand, tar) from its shader colours. */

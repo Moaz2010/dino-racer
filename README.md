@@ -23,7 +23,7 @@ npm run build    # production build into dist/
 npm run preview  # serve the production build
 ```
 
-URL options: `?world=jungle` (start in one world), `?debug` (fps meter and Tuning panel), `?nopost` (no
+URL options: `?world=jungle` (pick the world), `?walls=1` (guard rails on), `?debug` (fps meter and Tuning panel), `?nopost` (no
 post-processing).
 
 ## Controls
@@ -42,7 +42,9 @@ In the lobby each player presses their shove key (or a pad's A) to join and left
 * **C** (or a pad's Back): switch between the shared leader camera and your orbit chase camera.
 * **Mouse:** drag to orbit the chase camera, wheel to zoom; in the build phase click a card to play it and use the
   wheel to zoom the map. **Gamepad right stick** orbits the chase camera.
-* **G** (lobby): world: rotate every round, or Volcano, Jungle, Canyon or Tar Swamp. **T** (lobby): weapons on/off.
+* **G** (lobby): the world for the whole match: Volcano, Jungle, Canyon, Tar Swamp or Random (rolled once).
+  **R** (lobby): walls on/off (guard rails you bounce off, or open edges over the lava). **T** (lobby): weapons on/off.
+  The mouse works too: click the options, click a build card, point at the course and click to drop a hazard.
 * **Esc** (or P) pause, **M** mute.
 
 ## The four worlds

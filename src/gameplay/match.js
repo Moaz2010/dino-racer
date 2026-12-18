@@ -702,17 +702,28 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   {
     const gold = new THREE.Color(2.4, 1.7, 0.6); // above 1: blooms
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 3.4, 40, 32, 1, true),
-      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      new THREE.CylinderGeometry(1.9, 2.6, 40, 32, 1, true),
+      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.045, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
     beam.position.y = 20;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(2.7, 3.3, 48),
-      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.15;
-    podium.add(beam, ring);
+    ring.position.y = 1.32;
+    // A basalt pedestal past the finish line, away from the gate and the other racers.
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 4, 2.4, 40), // reaches down into the floor
+      new THREE.MeshStandardMaterial({ color: 0x2a201c, roughness: 0.7, metalness: 0.1, emissive: 0x3a2008, emissiveIntensity: 0.6 }),
+    );
+    base.position.y = 0.1;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.12, 8, 48), new THREE.MeshBasicMaterial({ color: gold }));
+    lip.rotation.x = -Math.PI / 2;
+    lip.position.y = 1.3;
+    podium.add(base, lip, beam, ring);
     podium.userData.ring = ring;
     podium.visible = false;
     scene.add(podium);
@@ -723,16 +734,19 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     finalTime += dt;
     const w = matchWinner;
     w.dino.root.visible = true;
+    for (const r of racers) if (r !== w) r.dino.root.visible = false; // the stage is the champion's alone
+    w.dino.root.position.copy(w.position);
+    w.dino.setGhost?.(false); // solid and fully lit on the stage (it may have been a ghost after a respawn)
+    w.dino.root.visible = true;
     w.dino.setAnimation('win');
     w.dino.update(dt);
     podium.visible = true;
-    podium.position.copy(w.position);
     podium.userData.ring.scale.setScalar(1 + 0.06 * Math.sin(finalTime * 4));
     // A short push-in at the start (the reveal), then a slow orbit.
     const a = 0.6 + finalTime * 0.22;
-    const dist = THREE.MathUtils.lerp(26, 13, 1 - Math.exp(-finalTime * 1.6));
+    const dist = THREE.MathUtils.lerp(30, 16, 1 - Math.exp(-finalTime * 1.6));
     camera.far = 900;
-    camera.position.set(w.position.x + Math.sin(a) * dist, w.position.y + 4.2, w.position.z + Math.cos(a) * dist);
+    camera.position.set(w.position.x + Math.sin(a) * dist, w.position.y + 7.5, w.position.z + Math.cos(a) * dist);
     const wide = camera.aspect > 1.2;
     camRight.set(Math.cos(a), 0, -Math.sin(a)); // the camera's right on the ground
     lobbyLook.copy(w.position).setY(w.position.y + (wide ? 2 : -1.5));
@@ -988,6 +1002,11 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
         for (const r of racers) r.round.points = 0;
         hud.renderFinal(matchWinner, order);
         hud.wipe();
+        // The champion's stage: a pedestal 30 m past the finish (clear of the gate), the champion on top.
+        const end = course.endFrame;
+        podium.position.set(end.pos.x - Math.sin(end.heading) * 30, 0, end.pos.z - Math.cos(end.heading) * 30);
+        matchWinner.position.copy(podium.position).setY(1.3);
+        matchWinner.dino.root.rotation.set(0, end.heading + Math.PI, 0); // faces back towards the course
         sound.setMusic('final');
         finalTime = 0;
         sound.play('win', 0.14);

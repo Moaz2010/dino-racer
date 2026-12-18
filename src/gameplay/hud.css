@@ -1243,7 +1243,26 @@ kbd {
     height: 34px;
   }
   .g-opt {
-    grid-template-columns: 80px 1fr;
+    grid-template-columns: 104px 1fr;
+  }
+  .g-opt-world {
+    grid-template-columns: 1fr;
+  }
+  .g-logo {
+    font-size: 46px;
+  }
+  .g-rt-big {
+    font-size: 58px;
+    white-space: nowrap;
+  }
+  .g-banners {
+    top: 200px;
+  }
+  .g-race .g-board {
+    top: 84px;
+    left: 16px;
+    right: auto;
+    bottom: auto;
   }
   .g-lobbyhead .g-tagline,
   .g-lobbyhead .g-rules {

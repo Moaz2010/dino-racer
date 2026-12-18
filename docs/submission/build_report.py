@@ -291,8 +291,9 @@ story += [
         '<b>Shove and weapons.</b> Everyone can shove the dinosaurs next to them. Item boxes on the course give one '
         'of four weapons: Egg Bomb (thrown forward), Tail Swipe (side hit), Roar Wave (pushes nearby racers back) '
         'and Speed Meteor (a boost). T in the lobby turns weapons off for a clean race.',
-        '<b>Worlds.</b> Volcano, Jungle, Canyon and Tar Swamp. By default the world changes every round; G in the '
-        'lobby picks one world.',
+        '<b>Worlds.</b> Volcano, Jungle, Canyon and Tar Swamp. The lobby picks one world (or Random, rolled once) '
+        'and the whole match stays in it. <b>Walls.</b> A lobby option: On puts guard rails along both edges '
+        '(dinos bounce off them); Off leaves open edges over the lava.',
     ]),
 ]
 
@@ -493,7 +494,7 @@ story += [
         f'{C("npm install")}: downloads three, cannon-es, lil-gui, stats.js and Vite (first time only).',
         f'{C("npm run dev")}: starts the development server; open the link it prints (http://localhost:5173).',
         f'{C("npm run build")}: makes the production build in {C("dist/")}; {C("npm run preview")} serves it.',
-        f'Optional URL options: {C("?world=jungle")} starts in one world, {C("?debug")} shows the fps meter and '
+        f'Optional URL options: {C("?world=jungle")} picks the world, {C("?walls=1")} turns the guard rails on, {C("?debug")} shows the fps meter and '
         f'the tuning panel, {C("?nopost")} turns post-processing off.',
     ]),
     P('<b>Playing:</b> in the lobby each player presses their shove key (or a gamepad\'s A) to join and left / right '
@@ -513,7 +514,8 @@ story += [
          'card to play it, wheel to zoom the map. Click the lobby buttons.'],
         ['C (or gamepad Back)', 'Switch between the shared camera and the player\'s orbit chase camera'],
         ['Gamepad right stick', 'Orbit the chase camera'],
-        ['G (lobby)', 'Pick the world: rotate every round, or Volcano, Jungle, Canyon or Tar Swamp'],
+        ['G (lobby)', 'Pick the world for the match: Volcano, Jungle, Canyon, Tar Swamp or Random (or click it)'],
+        ['R (lobby)', 'Walls on or off: guard rails along the edges, or open edges over the lava'],
         ['T (lobby)', 'Weapons on or off'],
         ['Enter', 'Start the match (gamepad: Start), skip the scoreboard (gamepad: A)'],
         ['Esc (or P)', 'Pause'],
