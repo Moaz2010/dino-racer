@@ -89,7 +89,7 @@ export function createHud(handlers) {
     <div class="g-screen g-lobby" data-screen="lobby">
       <header class="g-lobbyhead">
         <h1 class="g-logo"><span>Dino</span><span>Racer</span></h1>
-        <p class="g-tagline">Build the course together, then race it over the lava.
+        <p class="g-tagline">Build the course together, then race it over lava, rivers, quicksand and tar.
           Drop off the bottom of the screen and you are out.</p>
         <ul class="g-rules"><li><b>+3</b> round winner</li><li><b>+1</b> runner-up</li><li>first to <b>${TARGET_SCORE}</b></li></ul>
       </header>
@@ -98,6 +98,7 @@ export function createHud(handlers) {
         <div class="g-lobbybar">
           <button class="g-btn primary" data-a="start">Start race <kbd>Enter</kbd></button>
           <button class="g-btn" data-a="items" data-k="itemsBtn">Weapons on <kbd>T</kbd></button>
+          <button class="g-btn" data-a="theme" data-k="themeBtn">World: rotate <kbd>G</kbd></button>
           <button class="g-btn ghost" data-a="controls">Controls</button>
           <p class="g-joinhint">Press your <b>shove</b> key to join: <kbd>Q</kbd> <kbd>R Shift</kbd> <kbd>U</kbd> <kbd>Num 7</kbd> or a pad's A.
             Left and right pick a dino. Empty seats race as AI.</p>
@@ -109,7 +110,9 @@ export function createHud(handlers) {
             <tr><td>Keyboard 3</td><td>IJKL drive, U shove, O weapon</td></tr>
             <tr><td>Keyboard 4</td><td>Numpad 8456 drive, Numpad 7 shove, Numpad 9 weapon</td></tr>
             <tr><td>Gamepad</td><td>Stick or D-pad steer, A/RT go, B/LT brake, X/RB shove, Y/LB weapon</td></tr>
-            <tr><td>Esc / M</td><td>Pause / mute</td></tr>
+            <tr><td>Camera</td><td>C switches the shared leader camera and P1's chase camera; in the chase camera drag the mouse to orbit, wheel to zoom</td></tr>
+            <tr><td>Mouse</td><td>Click the buttons; in the build phase, wheel zooms the map</td></tr>
+            <tr><td>Esc / M</td><td>Pause / mute (music and effects)</td></tr>
           </table>
           <p>Weapons: <b>Egg Bomb</b> (thrown forward), <b>Tail Swipe</b> (hits racers beside you),
           <b>Roar Wave</b> (pushes everyone away), <b>Speed Meteor</b> (boost, ram rivals).
@@ -261,7 +264,7 @@ export function createHud(handlers) {
       this.banner(`<b>${esc(r.isHuman ? r.tagName : r.name)}</b> is out`, r.color);
     },
     /** slots: [{ color, device label or null, species name, twist, human }] */
-    renderLobby(slots, itemsOn) {
+    renderLobby(slots, itemsOn, world = null) {
       $('slots').innerHTML = slots
         .map(
           (s, i) => `<div class="g-slot ${s.human ? 'joined' : ''}" style="--c:${s.color}">
@@ -273,6 +276,7 @@ export function createHud(handlers) {
         .join('');
       $('itemsBtn').innerHTML = `Weapons ${itemsOn ? 'on' : 'off'} <kbd>T</kbd>`;
       $('itemsBtn').classList.toggle('off', !itemsOn);
+      if (world) $('themeBtn').innerHTML = `World: <b>${esc(world)}</b> <kbd>G</kbd>`;
     },
     /** b = build state from build.js */
     renderBuild(b, color, human) {

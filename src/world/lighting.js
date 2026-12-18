@@ -1,17 +1,19 @@
-// OWNER: B (world and graphics). Volcano lighting: warm sun, lava bounce light from below, smoky haze.
-// Shadows come from one sun whose shadow box follows the action (cheap and sharp).
+// OWNER: B (world and graphics). The light rig: a hemisphere light (sky colour from above, floor bounce from below),
+// one warm sun with shadows whose shadow box follows the action (cheap and sharp), and a cool rim light from the
+// other side that keeps dark dinos readable. Every lit material uses these three (diffuse + specular in
+// MeshStandardMaterial / MeshPhongMaterial).
+// setTheme(id) recolours everything per environment (themes.js; finishing pass, Fri 18). Default: volcano.
 import * as THREE from 'three';
+import { getTheme } from './themes.js';
 
-export function createLighting(scene) {
-  const haze = new THREE.Color(0x1a0c0a); // smoky volcanic dusk, far away the lava fades into it
-  scene.background = haze;
-  scene.fog = new THREE.Fog(haze, 140, 420);
+export function createLighting(scene, { theme = 'volcano' } = {}) {
+  scene.background = new THREE.Color();
+  scene.fog = new THREE.Fog(0x000000, 140, 420);
 
-  // Sky (top) cool violet, ground (bottom) lava orange: everything gets a warm underside like real lava light.
-  const hemi = new THREE.HemisphereLight(0xb9a6ff, 0xff5a1a, 1.05);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffe2b8, 3.1);
+  const sun = new THREE.DirectionalLight(0xffffff, 3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const box = 60;
@@ -22,17 +24,33 @@ export function createLighting(scene) {
   scene.add(sun);
   scene.add(sun.target);
 
-  // A soft cool rim from the other side keeps dark dinos readable against the dark crust.
-  const rim = new THREE.DirectionalLight(0x9fc4ff, 0.9);
+  // A soft rim from the other side keeps dark dinos readable against a dark floor.
+  const rim = new THREE.DirectionalLight(0xffffff, 1);
   scene.add(rim);
   scene.add(rim.target);
 
   const offset = new THREE.Vector3(45, 90, 30);
   const rimOffset = new THREE.Vector3(-40, 50, -60);
-  return {
+  const lighting = {
     sun,
     hemi,
     rim,
+    theme: null,
+    /** Recolour sky, fog and lights for a theme (see themes.js). */
+    setTheme(id) {
+      const t = getTheme(id);
+      lighting.theme = t;
+      scene.background.set(t.sky);
+      scene.fog.color.set(t.sky);
+      [scene.fog.near, scene.fog.far] = t.fog;
+      hemi.color.set(t.hemi.sky);
+      hemi.groundColor.set(t.hemi.ground);
+      hemi.intensity = t.hemi.intensity;
+      sun.color.set(t.sun.color);
+      sun.intensity = t.sun.intensity;
+      rim.color.set(t.rim.color);
+      rim.intensity = t.rim.intensity;
+    },
     /** Keep the sun's shadow box centred on what the camera looks at. */
     follow(position) {
       sun.position.copy(position).add(offset);
@@ -41,4 +59,6 @@ export function createLighting(scene) {
       rim.target.position.copy(position);
     },
   };
+  lighting.setTheme(theme);
+  return lighting;
 }

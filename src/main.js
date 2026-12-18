@@ -22,7 +22,7 @@ const fB = gui.addFolder('World (B)');
 fB.add(lighting.sun, 'intensity', 0, 6).name('sun');
 
 // ---- Match (C): lobby, build, race, scores.
-const match = createMatch({ scene, camera, course, gui, post });
+const match = createMatch({ scene, camera, course, gui, post, lighting });
 
 loop.add((dt, time) => {
   match.update(dt, time);

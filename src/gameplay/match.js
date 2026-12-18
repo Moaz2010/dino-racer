@@ -20,6 +20,7 @@ import { createLeaderCamera, leaderCameraTuning, placeBuildCamera } from './came
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 import { SPECIES, SPECIES_ORDER, SLOT_COLORS } from './species.js';
+import { THEMES, THEME_ORDER, getTheme } from '../world/themes.js';
 import { connectedDevices, deviceLabel, readDevice, pressed, keyPressed, pollGamepads, endControlsFrame } from './controls.js';
 
 const SEATS = 4;
@@ -117,7 +118,7 @@ function makeDino(type, color) {
   return { root, setAnimation() {}, update() {} };
 }
 
-export function createMatch({ scene, camera, course, gui, post = null }) {
+export function createMatch({ scene, camera, course, gui, post = null, lighting = null }) {
   const data = {};
   const sound = createSound(camera);
   const build = createBuild({ scene, course, data });
@@ -133,7 +134,10 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
   let tickAt = 0;
   const rules = createRoundRules(data);
   const events = [];
-  const settings = { autopilot: false, itemsOn: true };
+  // theme: 'rotate' (a new world every round, in THEME_ORDER) or one theme id from world/themes.js.
+  const settings = { autopilot: false, itemsOn: true, theme: 'rotate' };
+  const urlWorld = new URLSearchParams(location.search).get('world'); // ?world=jungle starts in one world (demos)
+  if (THEMES[urlWorld]) settings.theme = urlWorld;
   // Counters for testing and tuning (see the Tuning panel and window.__game in dev).
   const stats = { hazards: {}, weapons: {}, shoves: 0, falls: 0, outs: 0, rounds: 0 };
 
@@ -153,6 +157,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
   const hud = createHud({
     start: () => startMatch(),
     items: () => toggleItems(),
+    theme: () => cycleTheme(),
     resume: () => setPaused(false),
     lobby: () => toLobby(),
     again: () => startMatch(),
@@ -264,8 +269,27 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
         twist: SPECIES[s.species].twist,
       })),
       settings.itemsOn,
+      themeLabel(),
     );
   }
+
+  // ---- Worlds (themes): rotate every round, or one fixed world picked in the lobby (G).
+  const themeFor = (r) => (settings.theme === 'rotate' ? THEME_ORDER[(r - 1) % THEME_ORDER.length] : settings.theme);
+  function applyTheme(id) {
+    const t = getTheme(id);
+    course.setTheme(t.id);
+    lighting?.setTheme(t.id);
+    fx.setTheme(t);
+    sound.setTheme?.(t);
+  }
+  function cycleTheme() {
+    const opts = ['rotate', ...THEME_ORDER];
+    settings.theme = opts[(opts.indexOf(settings.theme) + 1) % opts.length];
+    applyTheme(themeFor(1));
+    sound.play('menu');
+    renderLobby();
+  }
+  const themeLabel = () => (settings.theme === 'rotate' ? 'rotate' : THEMES[settings.theme].name);
 
   function toggleItems() {
     settings.itemsOn = !settings.itemsOn;
@@ -303,6 +327,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
       }
     }
     if (keyPressed('KeyT')) toggleItems();
+    if (keyPressed('KeyG')) cycleTheme();
     if (keyPressed('Enter') || keyPressed('NumpadEnter') || keyPressed('Space')) startMatch();
   }
 
@@ -357,6 +382,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
   }
 
   function startBuild() {
+    applyTheme(themeFor(round));
     items.setVisible(false);
     state = 'build';
     buildTime = 0;
@@ -367,18 +393,19 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     const low = Math.min(...racers.map((r) => r.score));
     build.state.standings = (r) => ({ leading: r.score === top && top > low, trailing: r.score === low && top > low });
     build.start(round, racers, settings.autopilot);
-    hud.message(`ROUND ${round}: BUILD`, 1.6);
+    hud.message(`ROUND ${round}: ${course.theme.name.toUpperCase()}`, 1.8);
   }
 
-  // The build view is high above the course: no fog up there, and the lava dims so the path stands out.
+  // The build view is high above the course: no fog up there, and the floor dims so the path stands out.
   function setBuildLook(on) {
+    const t = course.theme;
     if (post?.bloom) post.bloom.strength = on ? 0.3 : 0.6;
     if (scene.fog) {
-      scene.fog.near = on ? 3000 : 140;
-      scene.fog.far = on ? 6000 : 420;
+      scene.fog.near = on ? 3000 : t.fog[0];
+      scene.fog.far = on ? 6000 : t.fog[1];
     }
-    const lava = course.floor?.material?.uniforms?.uGlow;
-    if (lava) lava.value = THREE.MathUtils.damp(lava.value, on ? 0.3 : 1, 4, on ? 0.016 : 1);
+    const look = course.lavaLook; // course.update copies it into the floor shader every frame
+    look.glow = on ? THREE.MathUtils.damp(look.glow, t.floor.buildGlow, 4, 0.016) : t.floor.glow;
   }
 
   function startCountdown() {
@@ -465,7 +492,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
         if (e.cause === 'geyser') fx.burst(r.position, 0xff7a20);
         else fx.splash(r.position);
         leaderCam.shake(r.isHuman ? 0.35 : 0.2);
-        hud.pop(e.cause === 'geyser' ? 'BOOM!' : e.cause === 'lava' ? 'SIZZLE!' : 'SPLASH!', r.position, camera, r.color);
+        hud.pop(e.cause === 'geyser' ? 'BOOM!' : e.cause === 'lava' ? course.theme.fallWord : 'SPLASH!', r.position, camera, r.color);
       }
       if (e.type === 'sunk') {
         // Respawn half a cell back, unless that spot is already off the shared screen.
@@ -763,6 +790,7 @@ export function createMatch({ scene, camera, course, gui, post = null }) {
     }
   }
 
+  applyTheme(themeFor(1));
   toLobby();
 
   return {

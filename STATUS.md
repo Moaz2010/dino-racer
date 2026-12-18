@@ -46,7 +46,8 @@ A fresh agent can continue from here. Plan, in order (tick as done):
    B's normal-mapped PBR path material (`getPathMaterial`). Youssef's PR #1 was already merged. No open PRs.
 2. [x] Gameplay uses B's real hazards: `build.js` places with `course.placeHazard`, preview with `createHazard`;
    `picks.js` types are `log` / `bumper`; AI avoids them by geometry (no more probing `hits`, which squashed bumpers).
-3. [ ] Themes: volcano, jungle, canyon, tar swamp (floor shader colours, path tint, light, fog, props), lobby pick or
+3. [x] Themes (world/themes.js, world/props.js, lighting.setTheme, course.setTheme, fx.setTheme): volcano, jungle,
+   canyon, tar swamp; G in the lobby cycles rotate / fixed world; ?world=jungle in the URL; ROUND n: WORLD banner.
    rotate per round.
 4. [ ] User camera: C toggles shared leader camera / chase-orbit camera on P1 with mouse look + wheel (rules still
    use a hidden "rule camera", so knockouts stay fair).

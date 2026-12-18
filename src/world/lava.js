@@ -22,6 +22,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uCrust;
   uniform vec2 uScale;
   uniform float uGlow;
+  uniform float uSeam; // 0..1: white-hot seams in the hottest spots (0 for quicksand, low for water)
   varying vec2 vUv;
 
   // Cheap hash and value noise (no texture needed).
@@ -95,7 +96,7 @@ const fragmentShader = /* glsl */ `
 
     vec3 glow = mix(uCool * (0.9 + heat), uHot * (1.2 + 1.6 * heat), core) * pulse * uGlow;
     vec3 color = mix(crust, glow, crack);
-    color += uHot * core * heat * heat * 1.2 * uGlow; // white-hot seams in the hottest spots (these bloom)
+    color += uHot * core * heat * heat * 1.2 * uGlow * uSeam; // white-hot seams in the hottest spots (these bloom)
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -121,6 +122,7 @@ export function createLava(scene, { width = 30, depth = 6, position = new THREE.
       uCool: { value: new THREE.Color(0.62, 0.07, 0.01) },
       uCrust: { value: new THREE.Color(0.05, 0.032, 0.03) },
       uGlow: { value: 1.0 },
+      uSeam: { value: 1.0 },
       uScale: { value: new THREE.Vector2(...scale) },
     },
   });

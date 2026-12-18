@@ -34,6 +34,8 @@ import { CELL, PIECES, START_PIECE, HAZARD_IDS, getPiece } from './pieces.js';
 import { createLava } from './lava.js';
 import { getStoneTextures } from './stoneTextures.js';
 import { createHazard, updateHazardShaders, HAZARDS, hazardLane } from './hazards.js';
+import { getTheme } from './themes.js';
+import { buildProps } from './props.js';
 
 export { CELL };
 export const ON_TRACK = 0.44 * CELL; // metres from the centre line that still count as on the path
@@ -64,7 +66,8 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
     samples: [],
     itemBoxes: [],
     hazards: [],
-    lavaLook: { flow: 0.35, glow: 1 }, // lava floor settings (kept when the floor is rebuilt)
+    lavaLook: { flow: 0.04, glow: 1 }, // floor shader settings (kept when the floor is rebuilt)
+    theme: getTheme('volcano'), // environment (themes.js): floor colours, path tint, walls, props
     spawns: [],
     endFrame: null,
     length: 0,
@@ -72,6 +75,16 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
 
     canPlace(id) {
       return plan(course, id) !== null;
+    },
+
+    /** Switch the environment (themes.js id): floor shader colours, path tint, walls and props. */
+    setTheme(id) {
+      const t = getTheme(id);
+      if (course.theme === t && course.floor) return;
+      course.theme = t;
+      course.lavaLook.flow = t.floor.flow;
+      course.lavaLook.glow = t.floor.glow;
+      rebuild(course);
     },
 
     /** Append a piece (returns false if it does not fit). The finish cell moves to the new end. */
@@ -444,14 +457,15 @@ function rebuild(course) {
     const h = createHazard(group, c.hazard.type, samples[i * PER_CELL + PER_CELL / 2], i, c.hazard.lane);
     if (h) course.hazards.push(h);
   });
-  group.add(buildPath(samples));
+  group.add(buildPath(samples, course.theme));
   group.add(buildFinish(last));
   group.add(buildStartLine(samples[PER_CELL]));
   group.add(buildGate(samples[PER_CELL], 'START', '#ffc25a'));
   group.add(buildGate(samples[samples.length - 1 - PER_CELL / 2], 'FINISH', '#ffffff'));
   course.cellLines = buildCellLines(cells);
   group.add(course.cellLines);
-  course.floor = buildLavaFloor(group, samples);
+  course.floor = buildLavaFloor(group, samples, course.theme);
+  group.add(buildProps(course.theme.props, samples, (p) => course.distanceToCentre(p), HALF));
   if (course.overlay) drawOverlay(course);
 }
 
@@ -553,10 +567,11 @@ function getSideGlowTexture() {
   c.height = 64;
   const g = c.getContext('2d');
   const grd = g.createLinearGradient(0, 0, 0, 64);
+  // White ramp: the theme's wall glow colour tints it (emissive colour x this map).
   grd.addColorStop(0, '#000000');
-  grd.addColorStop(0.45, '#1a0400');
-  grd.addColorStop(0.8, '#ff5a10');
-  grd.addColorStop(1, '#ffb040');
+  grd.addColorStop(0.45, '#0c0c0c');
+  grd.addColorStop(0.8, '#a0a0a0');
+  grd.addColorStop(1, '#ffffff');
   g.fillStyle = grd;
   g.fillRect(0, 0, 4, 64);
   sideGlow = new THREE.CanvasTexture(c);
@@ -566,7 +581,7 @@ function getSideGlowTexture() {
 }
 
 /** The stone path: top surface plus rock walls that drop into the lava (glowing at the bottom). */
-function buildPath(samples) {
+function buildPath(samples, theme) {
   const top = { pos: [], uv: [], idx: [] };
   const wall = { pos: [], uv: [], idx: [] };
   const l = new THREE.Vector3();
@@ -613,11 +628,13 @@ function buildPath(samples) {
   };
   const group = new THREE.Group();
   group.name = 'path';
-  const surface = new THREE.Mesh(make(top), getPathMaterial());
+  const pathMat = getPathMaterial();
+  pathMat.color.set(theme.path); // theme tint over B's stone texture (mossy, red sandstone, weathered wood)
+  const surface = new THREE.Mesh(make(top), pathMat);
   surface.receiveShadow = true;
   const walls = new THREE.Mesh(
     make(wall),
-    new THREE.MeshStandardMaterial({ color: 0x2a1e1a, roughness: 0.95, emissive: 0xffffff, emissiveMap: getSideGlowTexture(), emissiveIntensity: 2.2, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: theme.wall.color, roughness: 0.95, emissive: theme.wall.glow, emissiveMap: getSideGlowTexture(), emissiveIntensity: theme.wall.glowPower * 1.6, side: THREE.DoubleSide }),
   );
   walls.castShadow = true;
   group.add(surface, walls);
@@ -743,22 +760,29 @@ function buildCellLines(cells) {
 }
 
 /** One big lava plane under the whole course (task 10 adds glow, bloom and embers). */
-function buildLavaFloor(group, samples) {
+function buildLavaFloor(group, samples, theme) {
   const box = new THREE.Box3();
   samples.forEach((s) => box.expandByPoint(s.pos));
   box.expandByScalar(320); // big enough that the high build camera never sees past the edge
   const sizeX = box.max.x - box.min.x;
   const sizeZ = box.max.z - box.min.z;
   const centre = new THREE.Vector3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2);
-  return createLava(group, {
+  const floor = createLava(group, {
     width: sizeX,
     depth: sizeZ,
     position: centre,
     y: LAVA_Y,
     light: false,
-    scale: [sizeX / 9, sizeZ / 9], // about one crust plate per 9 m, however big the floor is
+    scale: [sizeX / theme.floor.scale, sizeZ / theme.floor.scale], // one crust plate (or ripple cell) per few metres
     segments: [Math.ceil(sizeX / 6), Math.ceil(sizeZ / 6)],
   });
+  // Theme colours (themes.js): the same Voronoi shader reads as lava, a river, quicksand or tar.
+  const u = floor.material.uniforms;
+  u.uCrust.value.setRGB(...theme.floor.crust);
+  u.uCool.value.setRGB(...theme.floor.cool);
+  u.uHot.value.setRGB(...theme.floor.hot);
+  u.uSeam.value = theme.floor.seam;
+  return floor;
 }
 
 // ---------------------------------------------------------------- build-phase overlay
@@ -876,6 +900,7 @@ function cellSquare(c, colour, opacity) {
 function clearGroup(group) {
   const keep = (x) => x?.userData?.keep;
   group.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose(); // frees the per-instance matrices (geometry and material are shared)
     if (o.geometry && !keep(o.geometry)) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     for (const m of mats) if (!keep(m)) m.dispose();

@@ -141,8 +141,14 @@ export function createFx(scene) {
   }
   let ringCursor = 0;
   let emberClock = 0;
+  // Theme look for the floor particles (world/themes.js): embers, river spray, sand puffs, tar bubbles.
+  let look = { ambient: { color: [2.6, 1.0, 0.2], rate: 26, rise: 1.6, size: 0.35, glow: true }, splash: { color: [3.2, 1.2, 0.25], smoke: [0.12, 0.08, 0.08], ring: 0xff7a20 } };
 
   const fx = {
+    /** Use a theme's particle colours (world/themes.js). */
+    setTheme(theme) {
+      look = theme;
+    },
     dust(pos, color = 0xd9c4a0, count = 6, spread = 1.2) {
       C.set(color);
       for (let i = 0; i < count; i++) {
@@ -162,19 +168,19 @@ export function createFx(scene) {
       }
     },
     splash(pos) {
-      C.setRGB(3.2, 1.2, 0.25);
+      C.setRGB(...look.splash.color);
       for (let i = 0; i < 26; i++) {
         glow.emit(pos.x + rnd(0.8), 0, pos.z + rnd(0.8), rnd(5), 6 + Math.random() * 9, rnd(5), {
           life: 0.6 + Math.random() * 0.5, drag: 1, grav: 22, size: 0.9, sizeEnd: 0.3, color: C,
         });
       }
-      C.setRGB(0.12, 0.08, 0.08);
+      C.setRGB(...look.splash.smoke);
       for (let i = 0; i < 10; i++) {
         soft.emit(pos.x + rnd(1), 0.5, pos.z + rnd(1), rnd(1.5), 3 + Math.random() * 2, rnd(1.5), {
           life: 1 + Math.random() * 0.6, drag: 1.5, grav: -0.5, size: 2, sizeEnd: 6, color: C, alpha: 0.6,
         });
       }
-      fx.shockwave(pos, 0xff7a20, 5, 0.45);
+      fx.shockwave(pos, look.splash.ring, 5, 0.45);
     },
     burst(pos, color) {
       C.set(color).multiplyScalar(2.6);
@@ -220,13 +226,17 @@ export function createFx(scene) {
     },
     /** Embers rising from the lava around `centre` (isLava(pos) says where the lava is). */
     ambient(dt, centre, isLava) {
-      emberClock += dt * 26;
+      const a = look.ambient;
+      emberClock += dt * a.rate;
       while (emberClock > 1) {
         emberClock--;
         tmpP.set(centre.x + rnd(46), 0, centre.z + rnd(46));
         if (!isLava(tmpP)) continue;
-        C.setRGB(2.6, 0.9 + Math.random() * 0.5, 0.2);
-        glow.emit(tmpP.x, -0.6, tmpP.z, rnd(0.4), 1.2 + Math.random() * 2, rnd(0.4), { life: 1.4 + Math.random() * 1.2, drag: 0.3, grav: -0.4, size: 0.35, sizeEnd: 0.05, color: C });
+        C.setRGB(a.color[0], a.color[1] * (0.85 + Math.random() * 0.3), a.color[2]);
+        const sys = a.glow ? glow : soft;
+        sys.emit(tmpP.x, -0.6, tmpP.z, rnd(0.4), a.rise * (0.75 + Math.random() * 1.25), rnd(0.4), {
+          life: 1.4 + Math.random() * 1.2, drag: 0.3, grav: -0.4, size: a.size, sizeEnd: a.size * 0.15, color: C, alpha: a.glow ? 1 : 0.45,
+        });
       }
     },
     update(dt, camera, viewportHeight) {
