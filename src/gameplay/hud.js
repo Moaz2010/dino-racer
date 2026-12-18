@@ -85,6 +85,7 @@ export function createHud(handlers) {
     <div class="g-count" data-k="count"></div>
     <div class="g-banners" data-k="banners"></div>
     <div class="g-cursor" data-k="cursor" hidden></div>
+    <div class="g-camchip" data-k="camchip" hidden></div>
 
     <div class="g-screen g-lobby" data-screen="lobby">
       <header class="g-lobbyhead">
@@ -171,6 +172,8 @@ export function createHud(handlers) {
   let panelTimer = 0;
 
   root.addEventListener('click', (e) => {
+    const card = e.target.closest('.g-cardp');
+    if (card && !card.parentElement.classList.contains('solo')) return handlers.card?.(Number(card.dataset.i));
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!a) return;
     if (a === 'controls') $('controls').hidden = !$('controls').hidden;
@@ -226,6 +229,13 @@ export function createHud(handlers) {
     showBuildPanel(on) {
       $('build').hidden = !on;
       root.classList.toggle('g-building', on); // the build cards replace the player panels
+    },
+    /** Small chip at the top centre about the camera ('' hides it). */
+    camChip(text, seconds = 0) {
+      $('camchip').textContent = text;
+      $('camchip').hidden = !text;
+      clearTimeout($('camchip')._t);
+      if (text && seconds) $('camchip')._t = setTimeout(() => ($('camchip').hidden = true), seconds * 1000);
     },
     message(text, seconds = 1.2, color = null) {
       center.textContent = text;
@@ -297,7 +307,7 @@ export function createHud(handlers) {
       $('cards').classList.toggle('solo', b.mode === 'place');
       $('cards').innerHTML = shown
           .map(
-            (c, i) => `<div class="g-cardp ${c.kind} ${i === b.highlight || b.mode === 'place' ? 'hi' : ''}" style="--c:${color}">
+            (c, i) => `<div class="g-cardp ${c.kind} ${i === b.highlight || b.mode === 'place' ? 'hi' : ''}" data-i="${i}" style="--c:${color}">
               ${c.kind === 'piece' ? pieceSvg(c.id, i === b.highlight ? color : '#f6ead2') : hazardSvg(c.id)}
               <div class="g-cardtext"><div class="g-cardkind">${c.kind === 'piece' ? 'Road piece' : 'Hazard'}</div>
               <div class="g-cardname">${esc(c.name)}</div><div class="g-cardsub">${esc(c.text)}</div>

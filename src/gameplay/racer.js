@@ -168,10 +168,10 @@ export function fall(racer, cause, events) {
 }
 
 /** Where a fallen racer comes back: half a cell back on the centre line, on a lane that is safe. */
-export function respawnPoint(racer, data) {
+export function respawnPoint(racer, data, back = tuning.respawnBack) {
   const spacing = data.centre.length / Math.max(1, data.centre.count - 1);
   const start = data.spawnIndex ?? 0;
-  const i = Math.max(start, Math.round(racer.trackIndex - tuning.respawnBack / spacing));
+  const i = Math.max(start, Math.round(racer.trackIndex - back / spacing));
   const s = data.centre.at(i);
   const pos = s.pos.clone();
   for (const lane of [0, 3, -3, 5, -5]) {

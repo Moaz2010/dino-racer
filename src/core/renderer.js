@@ -40,7 +40,7 @@ const GRADE_CODE = `
 
 export function createRenderer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // cap for laptop fps
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25)); // cap for laptop fps (Iris Xe class GPUs)
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -56,8 +56,9 @@ export function createRenderer(container) {
   let composer = null;
   const post = { danger: 0, flash: 0, speed: 0, flashColor: new THREE.Color(1, 1, 1), bloom: null };
   if (usePost) {
-    // 4x MSAA on the HDR scene buffer: the post chain would otherwise lose the canvas antialiasing.
-    const target = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    // 2x MSAA on the HDR scene buffer: the post chain would otherwise lose the canvas antialiasing.
+    // (4x cost about 15 fps on an Iris Xe laptop; the adaptive quality below drops it to 0 if needed.)
+    const target = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: 2 });
     composer = new EffectComposer(renderer, target);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.6, 0.5, 1.35);
@@ -66,6 +67,7 @@ export function createRenderer(container) {
     bloom.setSize = (w, h) => bloomSetSize(Math.round(w / 2), Math.round(h / 2));
     composer.addPass(bloom);
     post.bloom = bloom;
+    post.composer = composer;
     const output = new OutputPass();
     const m = output.material;
     Object.assign(m.uniforms, {
@@ -92,12 +94,14 @@ export function createRenderer(container) {
     composer?.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // Adaptive quality: if a laptop cannot hold about 55 fps, first render the post chain at a lower resolution,
-  // then drop the bloom. Checked over 2 s windows; never steps back up (no flicker between levels).
+  // Adaptive quality: if a laptop cannot hold about 55 fps, step down one rung at a time: no MSAA, then 80%
+  // resolution, then no bloom, then shadows every other frame. Checked over 2 s windows; never steps back up
+  // (no flicker between levels). Measured on an Iris Xe laptop (Fri 18): MSAA, bloom, shadows and the floor
+  // shader each cost 6 to 15 fps.
   const quality = { level: 0, bad: 0, last: 0, frames: 0, time: 0, start: performance.now() };
   function adapt() {
     const now = performance.now();
-    if (now - quality.start < 5000) return; // skip the first seconds (shaders compile, models load)
+    if (now - quality.start < 4000) return; // skip the first seconds (shaders compile, models load)
     if (quality.last && now - quality.last < 250) {
       quality.time += now - quality.last;
       quality.frames++;
@@ -111,18 +115,24 @@ export function createRenderer(container) {
       quality.bad = 0;
       return;
     }
-    // Only after three slow windows in a row (6 s): a scene change or a shader compile is not a slow laptop.
-    if (++quality.bad < 3 || quality.level >= 2) return;
+    // Only after two slow windows in a row (4 s): a scene change or a shader compile is not a slow laptop.
+    if (++quality.bad < 2 || quality.level >= 4) return;
     quality.bad = 0;
     quality.level++;
-    if (quality.level === 1) composer.setPixelRatio(renderer.getPixelRatio() * 0.75);
-    if (quality.level === 2) post.bloom.enabled = false;
+    if (quality.level === 1) composer.renderTarget1.samples = composer.renderTarget2.samples = 0;
+    if (quality.level === 2) composer.setPixelRatio(renderer.getPixelRatio() * 0.8);
+    if (quality.level === 3) post.bloom.enabled = false;
+    if (quality.level === 4) {
+      post.halfRateShadows = true;
+      renderer.shadowMap.autoUpdate = false;
+    }
     console.info(`[renderer] ${ms.toFixed(1)} ms per frame: quality level ${quality.level}`);
   }
   post.quality = quality;
 
   /** Render one frame (through the post chain when it is on). */
   function render(time = 0) {
+    if (post.halfRateShadows) renderer.shadowMap.needsUpdate = (post.frame = (post.frame || 0) + 1) % 2 === 0;
     if (composer) {
       adapt();
       const u = post.grade.material.uniforms;

@@ -78,18 +78,20 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec2 uv = vUv * uScale;               // about one crust plate per 7 m
     uv.x -= uTime * uFlowSpeed;            // the whole crust creeps along slowly
-    vec2 warp = vec2(fbm(uv * 0.6 + uTime * 0.05), fbm(uv * 0.6 + 4.7 - uTime * 0.04)) - 0.5;
+    // Single noise lookups for the slow, low-frequency fields (warp, heat, grain): full fbm here cost about
+    // 8 fps on an Iris Xe laptop for no visible difference (finishing pass, Fri 18).
+    vec2 warp = vec2(noise(uv * 0.6 + uTime * 0.05), noise(uv * 0.6 + 4.7 - uTime * 0.04)) - 0.5;
     vec3 v = voronoi(uv + warp * 0.9, uTime);
 
     // Hot regions breathe slowly; there the cracks open wider and the crust glows from below.
-    float heat = smoothstep(0.35, 0.8, fbm(uv * 0.35 + vec2(uTime * 0.07, -uTime * 0.05)));
+    float heat = smoothstep(0.35, 0.8, noise(uv * 0.35 + vec2(uTime * 0.07, -uTime * 0.05)));
     float pulse = 0.85 + 0.15 * sin(uTime * 1.3 + v.z * 6.28);
     float width = mix(0.018, 0.075, heat);
     float crack = 1.0 - smoothstep(0.0, width, v.y);
     float core = 1.0 - smoothstep(0.0, width * 0.35, v.y);
 
     // Dark basalt crust with a faint warm rim near the cracks.
-    float grain = fbm(uv * 3.0 + v.z * 10.0);
+    float grain = noise(uv * 3.0 + v.z * 10.0);
     vec3 crust = uCrust * (0.7 + 0.6 * grain) * (0.8 + 0.4 * v.z);
     crust += uCool * smoothstep(0.18, 0.0, v.y) * (0.12 + 0.5 * heat);
     crust += uCool * heat * heat * 0.18 * (1.0 - smoothstep(0.0, 0.6, v.x));

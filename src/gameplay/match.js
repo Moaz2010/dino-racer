@@ -16,12 +16,12 @@ import { createRoundRules, TARGET_SCORE } from './rounds.js';
 import { createBuild } from './build.js';
 import { createItems } from './items.js';
 import { createRacerFx, createFx } from './effects.js';
-import { createLeaderCamera, leaderCameraTuning, placeBuildCamera } from './camera.js';
+import { createLeaderCamera, leaderCameraTuning, placeBuildCamera, createOrbitCamera } from './camera.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 import { SPECIES, SPECIES_ORDER, SLOT_COLORS } from './species.js';
 import { THEMES, THEME_ORDER, getTheme } from '../world/themes.js';
-import { connectedDevices, deviceLabel, readDevice, pressed, keyPressed, pollGamepads, endControlsFrame } from './controls.js';
+import { connectedDevices, deviceLabel, readDevice, pressed, keyPressed, pollGamepads, endControlsFrame, padStick } from './controls.js';
 
 const SEATS = 4;
 const DEFAULT_SPECIES = ['raptor', 'triceratops', 'pteranodon', 'trex'];
@@ -121,6 +121,10 @@ function makeDino(type, color) {
 export function createMatch({ scene, camera, course, gui, post = null, lighting = null }) {
   const data = {};
   const sound = createSound(camera);
+  // Browsers start audio only after a key press or click: the first one anywhere starts the lobby music.
+  const firstTouch = () => sound.unlock();
+  window.addEventListener('keydown', firstTouch, { once: true });
+  window.addEventListener('pointerdown', firstTouch, { once: true });
   const build = createBuild({ scene, course, data });
   build.newMatch();
   const fx = createFx(scene);
@@ -128,6 +132,11 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   const feel = { fx, shake: (a) => leaderCam.shake(a), kick: (d) => leaderCam.kick(d) };
   const items = createItems(scene, data, sound, feel);
   let buildTime = 0;
+  let clickedCard = -1; // a build card clicked with the mouse (played on the next frame)
+  let buildZoom = 1; // mouse wheel zooms the build map
+  window.addEventListener('wheel', (e) => {
+    if (state === 'build') buildZoom = THREE.MathUtils.clamp(buildZoom * (1 + Math.sign(e.deltaY) * 0.08), 0.5, 1.35);
+  }, { passive: true });
   let ending = -1; // seconds left of the end-of-round beat (-1 = racing)
   let realDt = 0;
   let timeScale = 1; // < 1 for a short slow motion when someone crosses the finish
@@ -139,7 +148,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   const urlWorld = new URLSearchParams(location.search).get('world'); // ?world=jungle starts in one world (demos)
   if (THEMES[urlWorld]) settings.theme = urlWorld;
   // Counters for testing and tuning (see the Tuning panel and window.__game in dev).
-  const stats = { hazards: {}, weapons: {}, shoves: 0, falls: 0, outs: 0, rounds: 0 };
+  const stats = { hazards: {}, weapons: {}, shoves: 0, falls: 0, outs: 0, rounds: 0, log: [] };
 
   // ---- Seats (lobby)
   const seats = Array.from({ length: SEATS }, (_, i) => ({ device: null, species: DEFAULT_SPECIES[i] }));
@@ -158,22 +167,23 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     start: () => startMatch(),
     items: () => toggleItems(),
     theme: () => cycleTheme(),
+    card: (i) => (clickedCard = i), // mouse: click a build card to play it
     resume: () => setPaused(false),
     lobby: () => toLobby(),
     again: () => startMatch(),
   });
 
   // ---- Shared leader camera + "is it on screen?"
-  const frustum = new THREE.Frustum();
-  const projScreen = new THREE.Matrix4();
-  const sphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
+  // The leader camera drives a hidden RULE camera. The view you see is either that same shot (default) or the
+  // player's orbit camera (C). Knockouts always use the rule camera, so the rules never depend on the view.
+  const ruleCam = new THREE.PerspectiveCamera(45, camera.aspect, 0.5, 900);
   const ndc = new THREE.Vector3();
-  /** Screen position of a racer's body: x, y in -1..1 when on screen. */
+  /** Screen position of a racer's body on the SHARED screen: x, y in -1..1 when on screen. */
   function screenOf(pos) {
-    camera.updateMatrixWorld();
+    ruleCam.updateMatrixWorld();
     ndc.copy(pos);
     ndc.y += 1;
-    return ndc.project(camera);
+    return ndc.project(ruleCam);
   }
   function onScreen(pos) {
     const p = screenOf(pos);
@@ -201,7 +211,34 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     const extraBehind = state === 'countdown' ? -12 : THREE.MathUtils.clamp(gap - 6, 0, leaderCameraTuning.pack);
     return { point: focus, velocity: lead.vel, heading: data.centre.heading(lead.trackIndex + 6), extraBehind };
   }
-  const leaderCam = createLeaderCamera(camera, leaderFocus);
+  const leaderCam = createLeaderCamera(ruleCam, leaderFocus);
+  // Player camera: P1's dino (or the leader when no human is still racing), orbit with the mouse or right stick.
+  let camMode = 'shared'; // 'shared' | 'orbit'
+  const orbitTarget = () => humans.find((h) => !h.out) || rules.leader(racers) || racers[0];
+  const orbitCam = createOrbitCamera(camera, orbitTarget);
+  function toggleCamera() {
+    camMode = camMode === 'shared' ? 'orbit' : 'shared';
+    orbitCam.setActive(camMode === 'orbit');
+    if (camMode === 'orbit') orbitCam.update(0, true);
+    hud.camChip(camMode === 'orbit' ? `Chase cam on ${orbitTarget()?.tagName || 'P1'}: drag to orbit, wheel to zoom, C for the shared view` : '');
+    sound.play('menu');
+  }
+  /** Show the race: the shared shot (copied from the rule camera) or the player's orbit camera. */
+  function syncView(dt) {
+    if (ruleCam.aspect !== camera.aspect) {
+      ruleCam.aspect = camera.aspect;
+      ruleCam.updateProjectionMatrix();
+    }
+    if (camMode === 'orbit') {
+      orbitCam.update(dt);
+      return;
+    }
+    camera.position.copy(ruleCam.position);
+    camera.quaternion.copy(ruleCam.quaternion);
+    camera.up.set(0, 1, 0);
+    camera.fov = ruleCam.fov;
+    camera.updateProjectionMatrix();
+  }
 
   // ---- Lobby: the four seats' dinos stand side by side up the start straight, facing a slow camera.
   let lobbyDinos = [];
@@ -334,6 +371,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   function toLobby() {
     paused = false;
     state = 'lobby';
+    sound.setMusic('menu');
     for (const r of racers) r.dino.root.visible = false;
     hud.showBuildPanel(false);
     hud.showScreen('lobby');
@@ -383,6 +421,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
 
   function startBuild() {
     applyTheme(themeFor(round));
+    sound.setMusic('build');
     items.setVisible(false);
     state = 'build';
     buildTime = 0;
@@ -424,10 +463,13 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     lastCount = 4;
     raceTime = 0;
     leaderCam.snap();
+    syncView(0);
+    if (camMode === 'shared' && round <= 2) hud.camChip('Press C for your own chase camera (mouse to orbit)', 4);
   }
 
   function endRound() {
     state = 'scores';
+    sound.setMusic('menu');
     stats.rounds++;
     const order = rules.score(racers);
     const winner = order[0];
@@ -453,6 +495,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     if (state === 'lobby' || state === 'final' || state === 'scores') return;
     paused = p;
     hud.showScreen(p ? 'pause' : null);
+    sound.setMusic(p ? 'off' : state === 'race' ? 'race' : state === 'build' ? 'build' : 'menu');
   }
 
   // ---- Tuning panel (Gameplay folder)
@@ -487,6 +530,8 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       }
       if (e.type === 'fell') {
         stats.falls++;
+        r.lastFall = e.cause;
+        if (stats.log.length < 400) stats.log.push(`r${round} ${raceTime.toFixed(1)}s fall ${r.name} (${e.cause}) speed ${r.speed.toFixed(0)}`);
         stats.hazards[e.cause] = (stats.hazards[e.cause] || 0) + 1;
         if (r.isHuman) sound.play('fall');
         if (e.cause === 'geyser') fx.burst(r.position, 0xff7a20);
@@ -495,8 +540,14 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
         hud.pop(e.cause === 'geyser' ? 'BOOM!' : e.cause === 'lava' ? course.theme.fallWord : 'SPLASH!', r.position, camera, r.color);
       }
       if (e.type === 'sunk') {
-        // Respawn half a cell back, unless that spot is already off the shared screen.
-        const p = respawnPoint(r, data);
+        // Respawn half a cell back; if that spot has scrolled off the shared screen, come back closer to where
+        // you fell (never further than the fall point). Only when even that is off screen are you out.
+        // (Play-test, Fri 18: a fall next to the leader meant OUT, because the leader drove 20 m on while you sank.)
+        let p = null;
+        for (const back of [tuning.respawnBack, 3, 0]) {
+          p = respawnPoint(r, data, back);
+          if (onScreen(p.position)) break;
+        }
         if (onScreen(p.position)) {
           respawn(r, p);
           fx.shockwave(p.position, r.color, 4, 0.35);
@@ -514,6 +565,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   function knockOut(r, cause) {
     if (!rules.knockOut(r, cause)) return;
     stats.outs++;
+    if (stats.log.length < 400) stats.log.push(`r${round} ${raceTime.toFixed(1)}s OUT ${r.name} (${cause}, fell from ${r.lastFall || '-'})`);
     hud.pop('OUT!', r.position, camera, r.color, true);
     fx.burst(r.position, r.color);
     leaderCam.shake(0.7);
@@ -541,6 +593,8 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     fx.update(dt, camera, window.innerHeight);
     fx.ambient(dt, state === 'lobby' ? data.centre.at(0).pos : camera.position, (p) => !course.onTrack(p));
     if (keyPressed('KeyM')) hud.message(sound.toggleMute() ? 'MUTED' : 'SOUND ON', 0.8);
+    orbitCam.state.active = camMode === 'orbit' && (state === 'race' || state === 'countdown');
+    if ((state === 'race' || state === 'countdown') && (keyPressed('KeyC') || humans.some((h) => pressed(h.device, 'view')))) toggleCamera();
     if (keyPressed('Escape') || keyPressed('KeyP')) setPaused(!paused);
     if (paused) {
       if (keyPressed('Enter')) setPaused(false);
@@ -608,6 +662,12 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     const input = human
       ? { left: pressed(dev, 'left'), right: pressed(dev, 'right'), up: pressed(dev, 'up'), down: pressed(dev, 'down'), confirm: pressed(dev, 'confirm') }
       : {};
+    // A card clicked with the mouse (human builder choosing a card): highlight it and play it.
+    if (human && clickedCard >= 0 && b.mode === 'cards' && b.hand[clickedCard]) {
+      b.highlight = clickedCard;
+      input.confirm = true;
+    }
+    clickedCard = -1;
     const held = human ? readDevice(dev) : { steer: 0, throttle: 0 };
     const before = b.turn;
     build.update(dt, input, held, settings.autopilot);
@@ -638,7 +698,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     // First a look at the whole course, then the camera settles on its end, where the next piece goes.
     buildTime += dt;
     const tail = buildTime < 1.8 ? 0 : course.samples.length - 11 * data.perCell;
-    placeBuildCamera(camera, course.samples, build.extraPoints(), dt, tail);
+    placeBuildCamera(camera, course.samples, build.extraPoints(), dt, tail, buildZoom);
     setBuildLook(true);
   }
 
@@ -654,6 +714,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       if (timer <= 0) {
         state = 'race';
         raceTime = 0;
+        sound.setMusic('race');
         hud.countdown('GO!', '#ffd23f', true);
         sound.play('go');
         leaderCam.kick(7);
@@ -729,6 +790,9 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     handleEvents();
 
     leaderCam.update(dt);
+    // Gamepad right stick orbits the player camera; C or a pad's Back button switches views.
+    if (camMode === 'orbit') for (const h of humans) if (h.device?.startsWith('pad')) orbitCam.stick(...padStick(h.device), dt);
+    syncView(dt);
 
     // Off the shared screen = out (after the first moments of the race). Close to the edge: red warning glow.
     let danger = 0;
@@ -780,6 +844,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
         const order = racers.slice().sort((a, b) => b.score - a.score);
         for (const r of racers) r.round.points = 0;
         hud.renderFinal(matchWinner, order);
+        sound.setMusic('final');
         finalTime = 0;
         sound.play('win', 0.14);
         hud.showScreen('final');

@@ -12,6 +12,7 @@
 export const THEMES = {
   volcano: {
     id: 'volcano',
+    skyTop: 0x0e0606, skyHorizon: 0x4a1a10,
     name: 'Volcano',
     blurb: 'Basalt road over a lake of lava',
     floor: { crust: [0.05, 0.032, 0.03], cool: [0.62, 0.07, 0.01], hot: [1.0, 0.62, 0.16], glow: 1, buildGlow: 0.3, flow: 0.04, seam: 1, scale: 9 },
@@ -31,6 +32,7 @@ export const THEMES = {
   },
   jungle: {
     id: 'jungle',
+    skyTop: 0x5aa8d8, skyHorizon: 0xc4eadc,
     name: 'Jungle',
     blurb: 'Mossy stones over a fast river',
     floor: { crust: [0.015, 0.1, 0.12], cool: [0.03, 0.22, 0.24], hot: [0.42, 0.85, 0.8], glow: 0.5, buildGlow: 0.4, flow: 0.3, seam: 0.15, scale: 4.5 },
@@ -50,6 +52,7 @@ export const THEMES = {
   },
   canyon: {
     id: 'canyon',
+    skyTop: 0x6f98cc, skyHorizon: 0xffc690,
     name: 'Canyon',
     blurb: 'Red sandstone over sinking quicksand',
     floor: { crust: [0.6, 0.36, 0.2], cool: [0.22, 0.12, 0.06], hot: [0.16, 0.08, 0.04], glow: 1, buildGlow: 0.85, flow: 0.015, seam: 0, scale: 11 },
@@ -69,6 +72,7 @@ export const THEMES = {
   },
   swamp: {
     id: 'swamp',
+    skyTop: 0x0f140f, skyHorizon: 0x3e4c34,
     name: 'Tar Swamp',
     blurb: 'Rotten boardwalk over bubbling tar',
     floor: { crust: [0.04, 0.032, 0.055], cool: [0.06, 0.2, 0.04], hot: [0.35, 0.95, 0.15], glow: 0.55, buildGlow: 0.4, flow: 0.025, seam: 0.5, scale: 10 },

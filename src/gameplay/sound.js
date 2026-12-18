@@ -2,10 +2,12 @@
 // sound.play('name') plays public/assets/audio/<name>.mp3 (or .ogg / .wav) when that file exists, otherwise the
 // small synth recipe below (oscillators + filtered noise, all our own). Uses Three's AudioListener on the camera.
 // Names: countdown, go, lap, finish, item, egg_throw, explosion, hit, swipe, roar, boost, drift_boost, stunt,
-// land, bump, shove, fall, respawn, out, menu, place, tick, win. Loops: engine (follows speed), lava rumble.
+// land, bump, shove, fall, respawn, out, menu, place, tick, win. Loops: engine (follows speed), lava rumble,
+// and the background music (music.js, a different song per world).
 // Press M to mute.
 import * as THREE from 'three';
 import audioFiles from 'virtual:audio-list';
+import { createMusic } from './music.js';
 
 export function createSound(camera) {
   const listener = new THREE.AudioListener();
@@ -31,6 +33,8 @@ export function createSound(camera) {
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 
   let muted = false;
+  const music = createMusic(ctx, master); // live-composed background music (music.js), one song per world
+  let wantMusic = 'off';
   let engine = null;
   let rumble = null;
 
@@ -175,8 +179,18 @@ export function createSound(camera) {
   return {
     /** Call from a click or key press: browsers only allow audio after the player interacts. */
     unlock() {
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state === 'suspended') ctx.resume().then(() => music.setMode(wantMusic));
       startRumble();
+      music.setMode(wantMusic);
+    },
+    /** World (themes.js) music: root, scale and tempo. */
+    setTheme(theme) {
+      music.setSong(theme.music);
+    },
+    /** 'menu' | 'build' | 'race' | 'final' | 'off' */
+    setMusic(mode) {
+      wantMusic = mode;
+      if (ctx.state === 'running') music.setMode(mode);
     },
     play(name, volume = 0.12) {
       if (muted || ctx.state !== 'running') return;
@@ -227,6 +241,7 @@ export function createSound(camera) {
     },
     toggleMute() {
       muted = !muted;
+      music.setMuted(muted);
       return muted;
     },
     get muted() {

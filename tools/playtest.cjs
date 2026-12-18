@@ -26,7 +26,7 @@ fs.mkdirSync(out, { recursive: true });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push('console: ' + m.text()));
-  await page.goto('http://localhost:5173/' + (query ? '?' + query : ''));
+  await page.goto('http://localhost:5173/' + (query ? '?' + query : ''), { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__game && window.__game.match, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: path.join(out, '00-lobby.png') });

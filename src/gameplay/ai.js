@@ -20,7 +20,7 @@ const AVOID_R = { tar: 5, log: 4.4, bumper: 4.2, geyser: 4.8, bones: 4.2, lava: 
 
 /** Is a point bad to drive through (a hazard nearby or off the road)? Pure geometry: it never "touches" a hazard. */
 function bad(data, p, i) {
-  if (Math.abs(data.centre.lateral(p, i)) > data.width / 2 - 1.6) return true;
+  if (Math.abs(data.centre.lateral(p, i)) > data.width / 2 - 1.0) return true;
   for (const o of data.obstacles) {
     if (!AVOID.has(o.type)) continue;
     const r = AVOID_R[o.type] || 3.6;
@@ -29,6 +29,18 @@ function bad(data, p, i) {
     if (dx * dx + dz * dz < r * r) return true;
   }
   return false;
+}
+
+/** Largest change of road direction (radians) between sample i and i + n. */
+function turnWithin(data, i, n) {
+  let most = 0;
+  const h0 = data.centre.heading(i);
+  for (let k = 2; k <= n; k += 2) {
+    let dh = data.centre.heading(i + k) - h0;
+    dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh)));
+    most = Math.max(most, dh);
+  }
+  return most;
 }
 
 /** gap: metres the race leader is ahead of this AI (0 when this AI leads). */
@@ -64,35 +76,47 @@ export function updateAIControls(racer, brain, dt, time, data, gap = 0) {
     }
   }
 
-  // Boost pad ahead and reachable: go for it.
-  let aimed = false;
+  // Boost pad ahead and reachable: go for it, unless a corner follows right after it (a boost into a corner
+  // throws you into the lava: play-test, Fri 18, AIs looped pad -> lava -> respawn -> pad forever).
   for (const o of data.obstacles) {
     if (o.type !== 'boostpad') continue;
     const ahead = o.index - ai;
-    if (ahead > 3 && ahead < 22) {
+    if (ahead > 3 && ahead < 22 && turnWithin(data, o.index, 26) < 0.3) {
       target.copy(o.position);
-      aimed = true;
       break;
     }
   }
 
-  // Dodge static hazards: test the target and a point half way, shift sideways until both are clear.
-  if (!aimed && !nearGap) {
-    const mid = data.centre.at(ai + Math.round(look / 2));
-    const base = target.clone();
-    const side = s.side;
-    for (const shift of [0, 3, -3, 5.5, -5.5]) {
-      target.copy(base).addScaledVector(side, shift);
-      probe.copy(mid.pos).addScaledVector(side, data.centre.lateral(target, data.centre.nearest(target, ai)));
-      const ti = data.centre.nearest(target, ai);
-      if (!bad(data, target, ti) && !bad(data, probe, ai + Math.round(look / 2))) break;
+  // Dodge hazards: try lanes across the road (closest to the wanted lane first) until the target and two probe
+  // points on the way there are all clear. The lanes reach close to the edge: a bumper or log in the middle
+  // leaves only a narrow gap on one side.
+  let dodging = false;
+  if (!nearGap) {
+    const ti0 = data.centre.nearest(target, ai);
+    const want = data.centre.lateral(target, ti0);
+    const lanes = [want, 0, -2.4, 2.4, -3.9, 3.9].sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
+    const tS = data.centre.at(ti0);
+    for (const lane of lanes) {
+      target.copy(tS.pos).addScaledVector(tS.side, lane);
+      let clear = !bad(data, target, ti0);
+      for (const f of [0.3, 0.65]) {
+        if (!clear) break;
+        const pi = ai + Math.round((ti0 - ai) * f);
+        const ps = data.centre.at(pi);
+        probe.copy(ps.pos).addScaledVector(ps.side, lane);
+        clear = !bad(data, probe, pi);
+      }
+      if (clear) {
+        dodging = Math.abs(lane - want) > 0.5;
+        break;
+      }
     }
   }
 
-  // Keep the target well inside the road (the edge is a drop).
+  // Keep the target inside the road (the edge is a drop); a dodge may use the outer metre.
   const ci = data.centre.nearest(target, ai);
   const lat = data.centre.lateral(target, ci);
-  const maxLat = data.width / 2 - 2;
+  const maxLat = data.width / 2 - (dodging ? 1.1 : 2);
   if (Math.abs(lat) > maxLat) target.addScaledVector(data.centre.at(ci).side, Math.sign(lat) * maxLat - lat);
 
   const dx = target.x - racer.position.x;
@@ -142,7 +166,8 @@ export function updateAIControls(racer, brain, dt, time, data, gap = 0) {
  * from firing the instant anyone is in range.
  */
 export function aiWantsShove(racer, racers, data, dt, raceTime) {
-  if (racer.shoveCooldown > 0 || racer.stun > 0 || raceTime < 2.5 || racer.fresh > 1.5) return false;
+  // Not in the first 6 s: at 2.5 s one AI shove used to knock three dinos off the start straight at once.
+  if (racer.shoveCooldown > 0 || racer.stun > 0 || raceTime < 6 || racer.fresh > 1.5) return false;
   const reach = tuning.shoveRange * (racer.species.shoveReach || 1);
   const fwd = racer.forward(new THREE.Vector3());
   for (const r of racers) {
@@ -157,7 +182,7 @@ export function aiWantsShove(racer, racers, data, dt, raceTime) {
     const lat = data.centre.lateral(r.position, r.trackIndex) + to.dot(side) * travel;
     const offEdge = Math.abs(lat) > data.width / 2;
     const blocking = to.dot(fwd) > 0.8 && dist < 4;
-    if ((offEdge && Math.random() < 3 * dt) || (blocking && Math.random() < 1.5 * dt)) return true;
+    if ((offEdge && Math.random() < 1.2 * dt) || (blocking && Math.random() < 1.0 * dt)) return true;
   }
   return false;
 }

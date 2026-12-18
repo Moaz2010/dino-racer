@@ -48,11 +48,18 @@ A fresh agent can continue from here. Plan, in order (tick as done):
    `picks.js` types are `log` / `bumper`; AI avoids them by geometry (no more probing `hits`, which squashed bumpers).
 3. [x] Themes (world/themes.js, world/props.js, lighting.setTheme, course.setTheme, fx.setTheme): volcano, jungle,
    canyon, tar swamp; G in the lobby cycles rotate / fixed world; ?world=jungle in the URL; ROUND n: WORLD banner.
-   rotate per round.
-4. [ ] User camera: C toggles shared leader camera / chase-orbit camera on P1 with mouse look + wheel (rules still
-   use a hidden "rule camera", so knockouts stay fair).
-5. [ ] Pacing and AI: longer start course, fewer instant AI deaths, edge warning check.
-6. [ ] Music (Web Audio), menus polish, gamepad test with a mocked Gamepad API.
+4. [x] User camera (camera.js createOrbitCamera, match.js ruleCam/syncView): C or a pad's Back toggles the shared
+   leader camera and P1's orbit chase camera (mouse drag orbits, wheel zooms, pad right stick orbits). Knockouts
+   use a hidden rule camera. Mouse also: click build cards, wheel zooms the build map. Gradient sky dome per world.
+5. [~] Pacing and AI: AI dodges with lanes near the edge (bumper/log gaps), skips boost pads before corners, no AI
+   shoves before 6 s (one shove at 2.5 s used to wipe three dinos), respawn falls back to the fall point when the
+   6 m-back spot is off screen. Measured: races 17 to 21 s, falls down from 50+ to 6 per 4 rounds. Still: some AI
+   drop off screen at 5 to 10 s without falling (catch-up or camera room): next.
+5b. [x] Performance (Iris Xe laptop): MSAA 4x -> 2x, shadow map 2048 -> 1024, cheaper floor shader noise, pixel
+   ratio cap 1.25, adaptive quality ladder (MSAA off, 80% res, bloom off, half-rate shadows). NOTE: other sessions'
+   Playwright captures were running on the same GPU, so fps numbers tonight are pessimistic.
+6. [~] Music (music.js, live Web Audio sequencer, a song per world, modes menu/build/race/final) wired; menus
+   polish and gamepad mock test still to do.
 7. [ ] Deploy + game.iqraxis.com domain; submission pack in docs/submission/; design review + fresh play-test.
 Tools: `node tools/playtest.cjs <out> <seconds> [query]` with `npm run dev` running (screenshots + round log + fps).
 

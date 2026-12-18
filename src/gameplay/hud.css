@@ -984,3 +984,23 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Camera chip (finishing pass): which view you are in, top centre under the round chip row. */
+.g-camchip {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(14, 10, 9, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f6ead2;
+  font: 700 13px/1.2 Nunito, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: g-chipin 0.25s ease-out;
+}
+@keyframes g-chipin { from { opacity: 0; transform: translate(-50%, -6px); } }
+.g-cardp { cursor: pointer; }

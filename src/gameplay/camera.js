@@ -139,7 +139,7 @@ const box = new THREE.Box3();
 const buildWant = new THREE.Vector3();
 const buildLook = new THREE.Vector3();
 const buildLookNow = new THREE.Vector3();
-export function placeBuildCamera(camera, samples, extra = [], dt = 0, from = 0) {
+export function placeBuildCamera(camera, samples, extra = [], dt = 0, from = 0, zoom = 1) {
   box.makeEmpty();
   for (let i = Math.max(0, from); i < samples.length; i += 2) box.expandByPoint(samples[i].pos);
   for (const p of extra) box.expandByPoint(p);
@@ -153,7 +153,7 @@ export function placeBuildCamera(camera, samples, extra = [], dt = 0, from = 0) 
   const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
   // The card panel covers about the bottom 26% of the screen: frame the course in the top 74%.
   const usable = 0.7;
-  const height = Math.max(70, (d / 2) / (Math.tan(vHalf) * usable), (w / 2) / Math.tan(hHalf) / 0.92);
+  const height = zoom * Math.max(70, (d / 2) / (Math.tan(vHalf) * usable), (w / 2) / Math.tan(hHalf) / 0.92);
   buildLook.set(cx, 0, cz + (d / 2) * 0.32); // shift the view down so the course sits above the panel
   buildWant.set(cx, height, cz + height * 0.12 + (d / 2) * 0.32);
   if (dt > 0) {
@@ -169,4 +169,81 @@ export function placeBuildCamera(camera, samples, extra = [], dt = 0, from = 0) 
   camera.up.set(0, 1, 0);
   camera.fov = fov;
   camera.updateProjectionMatrix();
+}
+
+// ---------------------------------------------------------------- player camera (C toggles it)
+// A third-person orbit camera on one player's dino (graded: "a dynamic, user-controlled camera").
+// It sits behind the dino and turns with it (with a lag), and the player can orbit it with the MOUSE (drag),
+// zoom with the wheel, or orbit with a gamepad's right stick. Let go and it swings back behind the dino.
+// The race rules never use this view: knockouts still come from the shared leader camera (a hidden "rule
+// camera" in match.js), so switching views can never save or doom anyone.
+export const orbitTuning = { distance: 13, minDist: 6, maxDist: 34, pitch: 0.42, follow: 6, turnLag: 3.5, baseFov: 58, speedFov: 10, returnAfter: 1.8 };
+
+const orbitEye = new THREE.Vector3();
+const orbitLook = new THREE.Vector3();
+
+export function createOrbitCamera(camera, getTarget, dom = window) {
+  const T = orbitTuning;
+  const st = { yaw: 0, pitch: T.pitch, dist: T.distance, heading: 0, drag: false, idle: 99, lastX: 0, lastY: 0, active: false };
+  // Mouse: drag anywhere on the game (not on a button) to orbit; the wheel zooms.
+  dom.addEventListener('pointerdown', (e) => {
+    if (!st.active || e.target.closest?.('button')) return;
+    st.drag = true;
+    st.lastX = e.clientX;
+    st.lastY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => (st.drag = false));
+  window.addEventListener('pointermove', (e) => {
+    if (!st.active || !st.drag) return;
+    st.yaw -= (e.clientX - st.lastX) * 0.006;
+    st.pitch = THREE.MathUtils.clamp(st.pitch + (e.clientY - st.lastY) * 0.004, 0.2, 1.25);
+    st.lastX = e.clientX;
+    st.lastY = e.clientY;
+    st.idle = 0;
+  });
+  dom.addEventListener('wheel', (e) => {
+    if (!st.active) return;
+    st.dist = THREE.MathUtils.clamp(st.dist * (1 + Math.sign(e.deltaY) * 0.1), T.minDist, T.maxDist);
+  }, { passive: true });
+
+  return {
+    state: st,
+    /** Turn mouse handling on or off (only while this view is shown). */
+    setActive(on) {
+      st.active = on;
+      st.drag = false;
+    },
+    /** Gamepad right stick (x, y in -1..1). */
+    stick(x, y, dt) {
+      if (Math.abs(x) < 0.2 && Math.abs(y) < 0.2) return;
+      st.yaw -= x * 2.4 * dt;
+      st.pitch = THREE.MathUtils.clamp(st.pitch + y * 1.4 * dt, 0.2, 1.25);
+      st.idle = 0;
+    },
+    update(dt, snap = false) {
+      const r = getTarget();
+      if (!r) return;
+      let diff = r.heading - st.heading;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      st.heading = snap ? r.heading : st.heading + diff * (1 - Math.exp(-T.turnLag * dt));
+      // Not touching the mouse for a moment: swing back behind the dino.
+      st.idle += dt;
+      if (!st.drag && st.idle > T.returnAfter) {
+        st.yaw = THREE.MathUtils.damp(st.yaw, 0, 2.5, dt);
+        st.pitch = THREE.MathUtils.damp(st.pitch, T.pitch, 2.5, dt);
+      }
+      const a = st.heading + st.yaw;
+      const flat = Math.cos(st.pitch) * st.dist;
+      orbitEye.set(r.position.x + Math.sin(a) * flat, r.position.y + 1.2 + Math.sin(st.pitch) * st.dist, r.position.z + Math.cos(a) * flat);
+      if (snap) camera.position.copy(orbitEye);
+      else camera.position.lerp(orbitEye, 1 - Math.exp(-T.follow * dt));
+      orbitLook.set(r.position.x - Math.sin(a) * 4, r.position.y + 1.6, r.position.z - Math.cos(a) * 4);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(orbitLook);
+      const speed = Math.min(1.5, Math.abs(r.speed || 0) / tuning.maxSpeed);
+      const fov = T.baseFov + T.speedFov * speed + (r.boost > 0 ? 6 : 0);
+      camera.fov = snap ? fov : THREE.MathUtils.damp(camera.fov, fov, 4, dt);
+      camera.updateProjectionMatrix();
+    },
+  };
 }

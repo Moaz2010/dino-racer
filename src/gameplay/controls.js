@@ -5,7 +5,8 @@
 //   Keyboard 2   Arrow keys        Right Shift               Right Ctrl        (none)
 //   Keyboard 3   I J K L           U                         O                 (none)
 //   Keyboard 4   Numpad 8 4 5 6    Numpad 7                  Numpad 9          (none)
-//   Gamepad      stick / D-pad, A or RT accelerate, B or LT brake, X or RB shove, Y or LB weapon, A confirms
+//   Gamepad      stick / D-pad, A or RT accelerate, B or LT brake, X or RB shove, Y or LB weapon, A confirms,
+//                Back/Select switches the camera, right stick orbits the chase camera
 //
 // readDevice(id) returns the held controls; pressed(id, 'action' | 'item' | 'left' | 'right' | 'up' | 'down')
 // is true once per key press. Our own key listener (the shared src/core/input.js stays untouched).
@@ -48,7 +49,13 @@ export function pollGamepads() {
   }
 }
 
-const PAD_BUTTONS = { action: [2, 5], item: [3, 4], confirm: [0], up: [12], down: [13], left: [14], right: [15], start: [9] };
+const PAD_BUTTONS = { action: [2, 5], item: [3, 4], confirm: [0], up: [12], down: [13], left: [14], right: [15], start: [9], view: [8] };
+
+/** A pad's right stick [x, y] (orbits the player camera); [0, 0] for keyboards. */
+export function padStick(id) {
+  const p = id?.startsWith('pad') ? padNow.get(Number(id.slice(3))) : null;
+  return p ? [p.axes[2] || 0, p.axes[3] || 0] : [0, 0];
+}
 
 function padPressed(index, name) {
   const now = padNow.get(index);

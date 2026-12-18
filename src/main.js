@@ -33,4 +33,4 @@ loop.add((dt, time) => {
 loop.start();
 
 // Handy in the browser console while developing: __game.match.racers[0].speed, etc.
-if (import.meta.env.DEV || location.search.includes('debug')) window.__game = { scene, match, course, camera };
+if (import.meta.env.DEV || location.search.includes('debug')) window.__game = { scene, match, course, camera, renderer, post, lighting };
