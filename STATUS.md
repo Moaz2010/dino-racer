@@ -168,6 +168,11 @@ Blocked: none. Ask Moaz for new struct fields or Data Table rows (shared base li
 * Blocked: none (waiting on Moaz only to see the new states in a real match).
 
 ## B: Adham (world and graphics)
+* Unreal (Sat 19): B: BP_TrackBuilder + hazards ready. `World/BP_TrackBuilder` (all of BPI_Track), 5 hazards
+  (BPI_Hazard, real animated models), rails, lips, chevrons, arches, item pads, theme props, lava with molten rivers,
+  `World/BP_WorldLook` (lights, sky, fog, backdrop, post for 4 themes), 10 Niagara systems, `World/Props/
+  BP_CheckpointGate`, `World/Maps/L_Race`, tester bench `World/Maps/L_WorldTest`. 311 m course at 60 fps (GPU 6 ms).
+  Report: `docs/unreal-log/B.md`. Next: C spawns BP_CheckpointGate (contract in B.md). Blocked: none.
 * Done: grid course, tasks 1 to 8 of my guide (`src/world/course.js`, `pieces.js`). `CELL = 12` m; stone path
   with rounded corners over a lava floor (lava shader); `onTrack` (44% of a cell), `progressAt` (searches near
   the hint), start track (8 straight + 2 random pieces + checkered finish), 6 turn-sequence pieces, placement

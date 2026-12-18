@@ -4,7 +4,30 @@ Own project: `C:/Users/adham/DinoWork/Dino_overdrive` (UE 5.9). Test map: `World
 `World/Maps/L_Race`. Work only in `/Game/DinoRacer/World` and `/Game/DinoRacer/Meshes/Track`.
 
 ## Report (latest on top)
-(in progress)
+**Sat 19: B: BP_TrackBuilder + hazards ready. Whole part done and tested in PIE.**
+- Course: `World/BP_TrackBuilder` implements all of BPI_Track (ResetCourse, AddPiece, CanPlace, DrawHand, ShowGhost,
+  hazard cells / cursor / PlaceHazard, HazardsAt, GetTrackInfo, PointAtProgress, GetFinishProgress, spawns, item
+  spots, racing line, cell count / centre, SetWalls, SetTheme). Numbers from DT_World / DT_Pieces / DT_Hazards.
+  Checked against the handoff test track (21 cells, length 23,904.8 cm, spawns and all 15 item spots exact).
+- Hazards: `World/Hazards/BP_Hazard_Base` + Tar, BoostPad, Log, Bumper, Geyser (BPI_Hazard GetHit from DT_Hazards,
+  OnRacerHit reactions), real models from engine shapes, animated (tar bubbles, boost chevrons, bumper squash,
+  geyser idle / warning / eruption). They only report S_HazardHit; nothing is applied to dinos.
+- Built look: rock lips glowing where they meet the lava, chevrons on corners, item box pads, start and finish
+  arches, guard rails for SetWalls(true) (`img/B-12-rails-on.png`), seamless world-aligned cobbles.
+- `World/Props/BP_CheckpointGate` (SetIndex, SetPassed with green burst). Request for C logged below.
+- Lava floor with molten rivers, `World/BP_WorldLook` (sun, rim, sky light, sky dome, fog, 8 backdrop mountains,
+  post per theme), 4 themes (volcano, jungle, canyon, swamp) switched by SetTheme in one call.
+- Theme props, instanced, never closer than one empty cell to the road (`img/B-10-theme-props.png`).
+- 10 Niagara systems (ambient per theme, geyser warning and eruption, tar, boost, bumper pop, gate burst).
+- Maps: `World/Maps/L_Race` (BP_WorldLook + BP_TrackBuilder only), `World/Maps/L_WorldTest` + `World/Stubs/
+  BP_TrackTester` bench (autopilot, build turns, hazards, keys G H 1 2 P W T).
+- Performance (PIE, 311 m course, 27 cells, 8 hazards, all props and FX, race camera): GPU 5.9 ms, game thread
+  9.3 ms (with the editor), 312 draw calls, frame held at 16.7 ms (60 fps, vsync). Whole course in view: GPU 6.0 ms,
+  397 draw calls. Dinos were not in this map (A's assets live in A's project); with GPU at about 6 ms there is
+  plenty of room for 4 of them.
+- 0 compile errors and 0 warnings on all 10 World Blueprints; all World materials compile.
+- Open for others: C to spawn BP_CheckpointGate in MakeCheckpoints (contract below); measure fps once more in the
+  merged project with A's dinos and C's GameMode.
 
 ## Plan
 Pass 1 (works, simple looks):
@@ -66,7 +89,12 @@ Overnight list (docs/agents/overnight-2026-12-19.md, B prompt):
   ApplyTheme; NS_GeyserWarn (sparks while Warning) and NS_GeyserErupt (lava fountain while Active), switched by
   the geyser's phase; NS_TarBubbles; NS_BoostShimmer; NS_BumperPop (burst on OnRacerHit); NS_GatePass (green
   burst when a gate turns green). Tested in PIE: all visible, 0 errors in the log.
-- [ ] N6. Performance: 4 dinos on a 300 m course at about 60 fps.
+- [x] N6. Performance (`img/B-11-race-themes.png`): PIE in L_Race, a 311 m course (27 cells) built through
+  AddPiece, 8 hazards, all props and FX, CSV profile of 240 frames from the race camera: GPU 5.9 ms, game thread
+  9.3 ms, 312 draw calls, frame 16.7 ms (vsync 60). Whole course in view: GPU 6.0 ms, 397 draw calls. Everything
+  repeated is instanced (road cells, rails, lips, chevrons, pads, props); Nanite off on the small road meshes (it
+  does not help low-poly pieces), Niagara lightweight emitters with low counts and fixed bounds. Dino cost is A's
+  and was not in this map.
 
 Pass 2 (looks):
 - [x] 5. Materials: M_Stone (world-space cobbles, theme tint, glowing foot), M_Checker, M_Floor (port of the web
@@ -75,18 +103,24 @@ Pass 2 (looks):
   texture has dark shading baked into its left and right edges (it was made for the road's mesh UVs), which made a
   dark band every tile in world space; the import is now the seamless centre block (256 px, TileCm 280) and the
   road is clean (`img/B-5-road-seamless.png`).
-- [ ] 6. Real hazard models from engine shapes; start and finish gates; guard rails for SetWalls.
+- [x] 6. Real hazard models from engine shapes; start and finish gates (N2); guard rails for SetWalls
+  (`img/B-12-rails-on.png`: dark wall, theme kerb stripes, posts with glowing caps).
   Hazard models done (`img/B-4-hazards.png`): tar pit (crusty rim, glossy purple-black pool, 5 bubbles that swell
   and pop), boost pad (7 x 5 m plate, orange chevrons scrolling down the road), fallen log (two stacked trunks with
   cut ends and branches, filling the 6 x 3.8 m box), bumper (stone post with a glowing band, springy squash on
   OnRacerHit), geyser (rock vent whose pool heats from dark red to orange, pulsing warning disc and swelling bubble
-  from WarnStart, lava column while Active). Gates and rail check still to do.
-- [ ] 7. Theme props (volcano, jungle, canyon, swamp), instanced, off the road.
-- [ ] 8. Niagara (`World/FX`): embers, geyser warning + eruption, tar bubbles, bumper flash, boost shimmer,
-  ambient per theme.
-- [ ] 9. Lighting and post per theme, `World/Maps/L_Race`, SetTheme.
+  from WarnStart, lava column while Active).
+- [x] 7. Theme props (`img/B-10-theme-props.png`, rows: volcano, jungle / canyon, swamp): BuildProps scatters
+  them on grid cells 2 to 4 cells from the road (one empty cell always between), 62% of those cells, stable per
+  cell (hash of the grid cell, so props stay put while the course grows and only vanish where the road arrives).
+  Three instanced meshes (body, top, accent) re-shaped per theme: volcano basalt spires, vents with a glowing
+  mouth, boulders; jungle trees with round canopies and ferns; canyon sandstone hoodoos with darker caps and cacti;
+  swamp leaning dead trees and glowing mushrooms. No collision; rebuilt on every Rebuild and SetTheme.
+- [x] 8. Niagara: see N5.
+- [x] 9. Lighting and post per theme, `World/Maps/L_Race`, SetTheme: see N4.
 Pass 3:
-- [ ] 10. Performance check, captures of every theme from the race camera, final report.
+- [x] 10. Performance check (N6), captures of every theme from the race camera (`img/B-11-race-themes.png`),
+  report at the top.
 
 ## Decisions to confirm
 - Order: built BP_TrackBuilder before the tester (the tester needs a course to talk to).
@@ -109,6 +143,10 @@ Pass 3:
 - Exposure is fixed (histogram min = max = 0 EV) so the bright lava never pumps the exposure while racing.
 - Niagara: the lightweight emitters are configured from data (spawn rate, shape, velocity, forces, colour, size),
   so they can be built and tuned by script without the Niagara graph editor; no particle collision, fixed bounds.
+- Theme props stand 2 to 4 cells from the road: far enough never to block the race camera's view of the road,
+  close enough to frame it; they are placed by a hash of the grid cell instead of a random stream so a new piece
+  never reshuffles the whole scene.
+- Performance was measured without dinos (A's assets are in A's project and B works only in World/).
 - Dressing pieces are visual only (NoCollision): racers stay governed by GetTrackInfo's OnTrackHalfWidth (528 cm),
   the lip starts at 540 cm so it never sits on the drivable part.
 
