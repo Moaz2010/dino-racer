@@ -39,6 +39,8 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
   not in a separate BP_AIController: one place to tune, no possession needed. Boost-pad seeking is left out.
 - The camera is a plain follower (`Place(DT, Snap, LeadLoc, LeadVel, RoadYaw)`): the RoundManager feeds it.
 - Small structs S_Controls, S_DeviceInput, S_Seat, S_Card live in `Gameplay/` (no shared-base change).
+- UI layout targets 1920x1080 (fixed-width cards and score rows); in a small or square PIE window the side
+  edges clip. Add a ScaleBox at merge if we ship windowed.
 - Match state and build mode are Names (`Lobby`, `Build`, ...) instead of enums.
 - Stub course corners are the exact quarter arcs from the kit script; the stub hand only checks the web placement
   rule (no flood-fill lookahead): Adham's BP_TrackBuilder replaces it at merge.
@@ -51,6 +53,10 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
   None). Rule for this project: copy to a local before changing the variable.
 - 2026-12-18 autopilot match (L_GameplayTest, stub course): R1 P1=3 P4=1, R2 P1=6, R3 P1=9, R4 P4 wins, P1=10:
   `MATCH OVER, winner P1 after rounds: 4`. Capture: img/C-race1.png (4 dinos, rings, tags, shared camera).
+
+- 2026-12-18 UI (WBP_GameUI) in PIE with K1 + K2 joined: lobby seats join / species / settings, build panel (cards,
+  highlight, timer, builder colour), race HUD (round box, live board, player cards with item and shove state),
+  scoreboard (animated bars, +points, out reasons). Screens: img/C-ui-build.png, img/C-ui-race.png, img/C-ui-scores.png.
 
 ## Notes
 - DSL sources for every Blueprint are kept in `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/` (local).
