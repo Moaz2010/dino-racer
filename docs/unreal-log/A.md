@@ -10,7 +10,7 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 - [x] 2. `Dinos/Anim/ABP_<species>` x5 + `Dinos/Anim/BPI_DinoAnim`: state machine Idle, Run (play rate from speed), Glide, Stunned, Spin, Sink, Out, Win (aliases, web cross-fade times); `DefaultSlot` for one-shots; root ModifyBone for lean, drift yaw, boost pitch, bump squash. 35 montages `Dinos/Anim/<species>/AM_<species>_<action>`. (tested: compile 0 errors 0 warnings on all 5; PIE)
 - [x] 3. `Dinos/BPC_DinoVisual` implements BPI_DinoVisual (SetupDino, SetMotion, PlayAction, SetStatus, SetGhost, Bump). (tested: all 5 species in the showroom, every action and status driven from Python in PIE; compile 0/0)
 - [x] 4. Looks: `Dinos/Materials/M_Dino` (vertex colour x Color, player accent, dithered ghost 0.65 + player-colour pulse, hit flash on hit / Spin / knockout). FX in `Dinos/FX/`: `NS_DinoDust` (grounded, faster than 900 cm/s), `NS_DinoStunStars` (Stunned, Spin), `NS_DinoBubbles` (Sinking), `NS_DinoWinSparkle` (win), `NS_DinoKnockoutPop` (one-shot on knockout). CPU sprites, 10 to 28 per second each, spawned once per dino and switched on by state. (tested: every system compiles with 0 errors 0 warnings; PIE captures `img/A-fx-*.png`, `img/A-ghost.png`)
-- [ ] 5. Weapon and item models checked from 37 m; improved if needed
+- [x] 5. Weapon and item models checked from 37 m: they were plain grey (same vertex colour problem). `Meshes/Items` now use `Dinos/Materials/MI_Item_Box` (yellow, light glow), `MI_Item_Egg` (speckled cream, faint glow), `MI_Item_Meteor` (dark rock, orange faces, faint glow). (tested: race-camera capture `img/A-items-37m.png`; box and meteor read well, egg reads but is small at native size)
 - [ ] 6. Pteranodon glide (clip exists, used), win pose, `Dinos/Props/BP_DinoStand`
 - [ ] 7. Showroom cycles everything by itself; race-camera captures; final report
 
@@ -22,6 +22,7 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 - `PlayAction('win')` and `PlayAction('knockout')` latch a looping win / held knockout pose until `SetStatus('Normal')` (like the web animator's priorities). Sinking / Out ignore shove, attack and hit. A hit still playing is not cut by a shove or attack.
 
 ## Requests for A/B/C
+- B / C: the egg projectile is about 1 m tall at scale 1 and is small from 37 m; scale 1.5 to 2 on the projectile actor would read better (your call, I did not change the mesh).
 - C (Moaz): BP_DinoPawn needs a Scene `Visual` > Skeletal Mesh tagged `DinoMesh` (as in `Dinos/Stubs/BP_DinoTestPawn`), and the BPC_DinoVisual component; call `SetMotion` every frame. Leave the DinoMesh scale at 1 (see display scale above).
 
 ## Notes
