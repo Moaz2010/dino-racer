@@ -3,6 +3,23 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: overnight plan, front-end contract, realistic look test (local)
+* Overnight tasks and the three prompts: `docs/agents/overnight-2026-12-19.md` (A: dino readability, sizes,
+  front-end flow in the new `Frontend/` folder, podium scene, UI style kit; B: track fixes, kerbs, arches,
+  checkpoint gate art, lava and world, hazards FX; C: HUD redesign, dynamic build camera, race camera, checkpoints,
+  flow, pad test, merge).
+* Shared base, additive: `Data/SG_MatchSetup` (SaveGame, slot MatchSetup): Species, Human, Device, WinScore,
+  Walls, RaceMap, Valid. Written by A's front-end, read by the round manager (C, next).
+* Realistic look test on Moaz's PC only (Fab Megascans packs, not in the repo): `Gameplay/Look` re-skins the road,
+  rails and lava at runtime and scatters lava cliffs, rocks and fires; map `L_RaceReal`. Nothing in the repo
+  references it. Tested in autopilot matches: 84 scenery instances, 14 fires, 0 errors.
+* Controller: IMC_Gamepad maps every action (steer, accelerate, brake, shove, item, confirm, start, pause, build
+  cursor) and pads map to players 1-4; not yet tested with a physical pad (task 6 of the C prompt).
+
+## Next session (where to continue)
+Follow the C prompt in `docs/agents/overnight-2026-12-19.md`, task 1 (HUD redesign) first. Local notes and DSL
+sources: `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/CONTINUE.md`.
+
 ### 2026-12-19: A's HD dinos checked in a match, FX ring warning fixed
 * Pulled A's realistic dinos (85b65f3). The HD meshes and skin materials load and animate in a full autopilot match
   (BP_DinoPawn DinoMesh = SK_raptor_HD with MID_MI_DinoSkin_Body/Accent).

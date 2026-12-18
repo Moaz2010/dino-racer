@@ -19,6 +19,7 @@ into one project and two class settings are switched from the stubs to the real 
 | `Gameplay/` (pawn, controllers, round manager, camera, AI, weapons, item boxes, HUD, sounds) | C Moaz | read only |
 | `Dinos/` (BPC_DinoVisual, animation Blueprints, dino materials, dino FX) | A Youssef | read only |
 | `Meshes/Dinos/`, `Meshes/Items/` (imported dino, egg, meteor, item box models) | A Youssef | read only |
+| `Frontend/` (title, join lobby, character select, podium scene, UI style kit; from 19 Dec) | A Youssef | read only |
 | `World/` (BP_TrackBuilder, hazards, lava and stone materials, Niagara, lighting, race map) | B Adham | read only |
 | `Meshes/Track/` (imported track cells) | B Adham | read only |
 | **Shared base:** `Data/`, `Input/`, `Interfaces/`, `Meshes/Greybox/`, `Materials/`, `Maps/L_TestTrack` | C Moaz keeps it | read only, never edit |
