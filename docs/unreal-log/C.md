@@ -3,6 +3,13 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: A's HD dinos checked in a match, FX ring warning fixed
+* Pulled A's realistic dinos (85b65f3). The HD meshes and skin materials load and animate in a full autopilot match
+  (BP_DinoPawn DinoMesh = SK_raptor_HD with MID_MI_DinoSkin_Body/Accent).
+* The pulse ring FX used the shared `gb_fx_ring`, which is a Nanite mesh, so the additive M_FXAdd fell back to the
+  default material (warning in the log). Fix in my folder only: copy `Gameplay/Meshes/SM_FXRing` with Nanite off,
+  used by BP_DinoPawn (Ring) and the RM pulses. Match after the fix: 0 errors, 0 warnings, 15 pickups, 8 checkpoints.
+
 ### 2026-12-19: pack camera and checkpoints (Moaz's request)
 * Camera frames the whole pack, not just the leader: it aims at the middle between the leader and the last dino
   still in and zooms out as the pack spreads (x1.0 at 18 m, up to x1.75); the leader is still kept on screen. Tested:
@@ -105,6 +112,10 @@ gamepads (no pad here): pads use the same InAxis / InPress path as the keyboards
   usage flags Nanite and Instanced Static Meshes, and the 4 `track_cell_*` meshes should have Nanite off (24-96
   triangles; the translucent M_Ghost cannot render on Nanite meshes, the ghost showed the default material). The road
   is plain white and there is no lava floor yet: that is the look we most need for the demo.
+- A (Youssef): `BPC_DinoVisual.uasset` was not in your HD commit, so in the repo its Meshes map still points at the
+  low-poly `dino_<species>` meshes. I set it to `SK_<species>_HD` in my local copy only: please commit your
+  BPC_DinoVisual. The HD dinos look very dark on the race track (mostly black from the race camera); a lighter
+  `Natural` / EarthTint or more base brightness would help players tell them apart.
 - A (Youssef): DinoMesh scale stays 1 in BP_DinoPawn as asked; your dinos, dust and FX work in a full match.
 (none yet)
 
