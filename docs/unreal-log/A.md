@@ -4,6 +4,15 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: dinos on the track, sized to the track (`Dinos/Maps/L_DinoTrackLineup`)
+* New level in my folder, a copy of L_TestTrack (the shared L_TestTrack itself is not changed or delivered) with the 5
+  armored dinos (SkeletalMeshActors, HD mesh + ABP, idle) side by side on the start line, sized to the 12 m road while
+  keeping the species order: T-Rex 6.3 m long, triceratops 5.7 m, stegosaurus 5.5 m, raptor 3.9 m, pteranodon 1.9 m
+  tall (wings folded). Feet on the road, `DinoViewStart` player start in front looking back. Open it and press Play.
+* Tried real-world sizes first (T-Rex 11.5 m, raptor 5 m): the row did not fit the road; Youssef asked to fit them to
+  the track. The game itself still uses BPC_DinoVisual.DisplayScale (1.7 for every species); per-species sizes in the
+  race would need Moaz (camera and collision), not changed.
+
 ### 2026-12-19: armored "overdrive" dinos (from Youssef's reference picture)
 * Each `Dinos/Meshes/SK_<species>_HD` now carries procedural mech armor, built with Geometry Script and bound rigidly
   to its bone so it moves with the animation: back pack with two thrusters and glowing nozzles plus a glow strip
