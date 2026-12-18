@@ -3,6 +3,22 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-18 night: merged with A and B locally, log errors fixed, camera and UI upgrade
+* Merge switches set: `BP_RoundManager.TrackClass` = B's `World/BP_TrackBuilder`, `BP_DinoPawn.DinoVisualClass` =
+  A's `Dinos/BPC_DinoVisual` (A's and B's folders copied into my project from the repo, not redelivered). The stub
+  track actor is gone from `L_GameplayTest`; set TrackClass back to `Stubs/BP_TrackStub` to test without B.
+* Full autopilot match on B's real course with A's dinos: 5 rounds, P2 wins 12-5, **0 errors, 0 warnings**.
+* Fixed: UI read `MatchWinner` when there was none (266+ errors per match, it also stopped the HUD tick); a 5th
+  local player was created past Unreal's limit of 4 (now players 1-3 for pads 1-3, keyboards K1-K4 on player 0);
+  boost flame / drift sparks were always visible (the blink re-showed them); player cards of racers without a
+  weapon never updated (Get Data Table Row "None" took the not-found path).
+* Camera (port of the web's tuned leader camera): aims 6 m behind the leader, leans back up to 40 m in the first
+  6 s and 18 m later when the pack stretches, forward bias keeps a runaway leader on screen, vertical FOV locked (45)
+  so framing no longer depends on the window shape. Build view frames the whole course above the card panel for
+  1.8 s each turn, then the end of the course. Countdown looks up the road. (img/C-merged-camera.png)
+* UI: rounded panels, player cards share the bottom width with two lines (dino + place / weapon + shove), big
+  countdown number, no banner behind the results panel, lobby seats fit. (img/C-merged-ui.png)
+
 ### 2026-12-18 evening: my whole part is done and tested in PIE
 **How to see it:** open `Gameplay/Maps/L_GameplayTest` (GameMode override `BP_RoundManager`), Play. Lobby: join with
 your shove key (Q, Right Shift, U, Numpad 7) or pad A, left/right picks a dino, Enter starts. F8 in the lobby =
@@ -73,6 +89,11 @@ gamepads (no pad here): pads use the same InAxis / InPress path as the keyboards
   rule (no flood-fill lookahead): Adham's BP_TrackBuilder replaces it at merge.
 
 ## Requests for A/B/C
+- B (Adham), fixed only in my local copy, please do the same in yours: M_Stone / M_Checker / M_Ghost need the
+  usage flags Nanite and Instanced Static Meshes, and the 4 `track_cell_*` meshes should have Nanite off (24-96
+  triangles; the translucent M_Ghost cannot render on Nanite meshes, the ghost showed the default material). The road
+  is plain white and there is no lava floor yet: that is the look we most need for the demo.
+- A (Youssef): DinoMesh scale stays 1 in BP_DinoPawn as asked; your dinos, dust and FX work in a full match.
 (none yet)
 
 ## Test results
@@ -98,4 +119,5 @@ gamepads (no pad here): pads use the same InAxis / InPress path as the keyboards
   their own Accel / Steer (`Device` K1-K4, `IsHuman` true); two steered into lava on purpose and went out.
 
 ## Notes
+- WBP_GameUI is now `ui_build.py` + `ui_upgrade.py` (in-place pass that keeps the graph variables).
 - DSL sources for every Blueprint are kept in `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/` (local).
