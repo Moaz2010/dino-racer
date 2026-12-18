@@ -72,8 +72,18 @@ A fresh agent can continue from here. Plan, in order (tick as done):
    game.iqraxis.com dino-racer --force`) was blocked by the auto-mode safety check, so Moaz must OK it (one command,
    no DNS change). Submission pack (docs/submission/) and an independent design review are being produced by two
    helper agents; stills in docs/submission/img, before/after in docs/finishing-pass/.
-   Pending source fixes not yet deployed: build camera snaps to overhead on the first frame (no horizon swing),
-   murkier swamp floor.
+   Review fixes deployed (f3bab01): build view far plane (first frames showed only fog), no double fall after a
+   respawn (a physics substep drove the sunk dino on), banners fit the screen, no red edge glow in the chase view,
+   winner framing, 1.5 s off-screen grace until 15 s. Re-test: races 33 to 37 s, no double falls, 0 errors.
+8. [x] Independent design review (Opus designer, live build): all race screens, lobby, countdown, settled build view
+   scored 4 on every axis; the two under-4 items (blank first build frames, banner clip) are fixed above; scoreboard
+   delight 3 and final-screen polish 3 were improved (framing) but not re-scored.
+9. [x] Submission pack in docs/submission/: CSC317_FinalReport_DinoRacer.pdf (9 pages), team contribution sheet
+   (draft 40/30/30, to be signed), demo-video-plan.md, record_gameplay.cjs; a 146 s gameplay WebM is local only
+   (gitignored, 24 MB). README rewritten.
+Open for Moaz / the team: OK the game.iqraxis.com move from Vercel project amber-rush; fill the two missing student
+IDs; confirm the contribution split; teammates should push at least one commit under their own GitHub accounts (git
+history shows only Moaz2010 and Claude as authors); record the final demo video with sound (plan in docs/submission).
 
 ### Course requirements map (for the report and the demo)
 | Requirement | Where |
