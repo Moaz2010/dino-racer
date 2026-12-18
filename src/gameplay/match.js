@@ -557,6 +557,18 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
           p = respawnPoint(r, data, back);
           if (onScreen(p.position)) break;
         }
+        // Still off screen: one fall should not end the round. Come back at the bottom of the screen instead (up the
+        // road, a little behind the pack), in the danger zone: you are still in, but you have to fight.
+        if (!onScreen(p.position)) {
+          for (let ahead = 3; ahead <= 90; ahead += 3) {
+            const q = respawnPoint(r, data, -ahead);
+            const sp = screenOf(q.position);
+            if (sp.y > -0.62 && Math.abs(sp.x) < 0.85) {
+              p = q;
+              break;
+            }
+          }
+        }
         if (onScreen(p.position)) {
           respawn(r, p);
           fx.shockwave(p.position, r.color, 4, 0.35);
@@ -770,7 +782,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
           }
         }
         // No weapons in the first 6 s (the first item boxes sit at the start: no grid wipe-outs, no meteor escapes).
-        const wantItem = items.enabled && raceTime > 6 && (ai ? aiWantsItem(r, racers) : pressed(r.device, 'item'));
+        const wantItem = items.enabled && raceTime > 6 && (ai ? aiWantsItem(r, racers) && Math.random() < 1.2 * dt : pressed(r.device, 'item'));
         if (wantItem) {
           const item = r.item;
           if (items.useItem(r, racers)) stats.weapons[item] = (stats.weapons[item] || 0) + 1;

@@ -51,7 +51,12 @@ A fresh agent can continue from here. Plan, in order (tick as done):
 4. [x] User camera (camera.js createOrbitCamera, match.js ruleCam/syncView): C or a pad's Back toggles the shared
    leader camera and P1's orbit chase camera (mouse drag orbits, wheel zooms, pad right stick orbits). Knockouts
    use a hidden rule camera. Mouse also: click build cards, wheel zooms the build map. Gradient sky dome per world.
-5. [~] Pacing and AI: AI dodges with lanes near the edge (bumper/log gaps), skips boost pads before corners, no AI
+5. [x] Pacing and AI (round 2 of fixes): a fall whose respawn spot scrolled off screen now comes back at the
+   bottom of the screen (still in, in the danger zone) instead of OUT; weapons from 6 s with AI use staggered; meteor
+   1.5 s; early race camera room 40 m -> 18 m over 6 s; off-screen grace 1.5 s before 12 s, 0.6 s after; semi-fixed
+   physics step (1/60). Measured on the production build (autopilot, 5 rounds): races 15 to 42 s, first knockout at
+   10 s or later, 30 falls, 55 fps average (37 min). Earlier notes for this item:
+   [~] Pacing and AI: AI dodges with lanes near the edge (bumper/log gaps), skips boost pads before corners, no AI
    shoves before 6 s (one shove at 2.5 s used to wipe three dinos), respawn falls back to the fall point when the
    6 m-back spot is off screen. Measured: races 17 to 21 s, falls down from 50+ to 6 per 4 rounds. Still: some AI
    drop off screen at 5 to 10 s without falling (catch-up or camera room): next.

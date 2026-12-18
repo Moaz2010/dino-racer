@@ -75,7 +75,7 @@ function kinds(theme) {
     const pale = mat('cpale', { color: 0xe8b98a });
     const cactus = mat('ccactus', { color: 0x557a3c });
     return [
-      { tall: true, weight: 3, scale: [0.8, 1.3], y: FLOOR, parts: [
+      { tall: true, weight: 3, scale: [0.6, 1.05], y: FLOOR, parts: [
         part(geo('hoodoo1', () => new THREE.CylinderGeometry(3, 3.8, 4.5, 7)), red, { y: 2.25 }),
         part(geo('hoodoo2', () => new THREE.CylinderGeometry(2.4, 2.9, 3.5, 7)), orange, { y: 6.2, ry: 0.4 }),
         part(geo('hoodoo3', () => new THREE.CylinderGeometry(3.2, 2.5, 1.2, 7)), pale, { y: 8.5, ry: 0.2 }),
@@ -157,7 +157,7 @@ export function buildProps(theme, samples, distanceToCentre, half) {
       while (roll > list[k].weight && k < list.length - 1) roll -= list[k++].weight;
       const kind = list[k];
       const d = distanceToCentre(p);
-      if (kind.tall ? d < half + 9 : d < half + 1.6) continue;
+      if (kind.tall ? d < half + 14 : d < half + 1.6) continue; // tall props stay well clear of the road
       const sc = kind.scale[0] + hash(ix, iz, 4) * (kind.scale[1] - kind.scale[0]);
       spots[k].push({ x: p.x, z: p.z, y: kind.y, rot: hash(ix, iz, 5) * Math.PI * 2, sc });
     }
