@@ -4,6 +4,22 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: armored "overdrive" dinos (from Youssef's reference picture)
+* Each `Dinos/Meshes/SK_<species>_HD` now carries procedural mech armor, built with Geometry Script and bound rigidly
+  to its bone so it moves with the animation: back pack with two thrusters and glowing nozzles plus a glow strip
+  (spine), shoulder plates (chest), helmet plate with visor lines (head), thigh plates, tail plate. Stegosaurus gets
+  two side pods instead of the back pack (its plates fill the spine). About 400 extra triangles per dino.
+* `Dinos/Materials/M_DinoArmor` (+ `MI_DinoArmor`, new third slot `armor`): worn gunmetal with metallic sheen and
+  rust/bronze wear; glow strips are lit in the player colour (it reads `GhostColor`, which BPC_DinoVisual already
+  sets to the player colour on every slot, so no Blueprint change). Ghost and hit flash work like M_Dino.
+* M_DinoSkin: dark bands across the back (`StripeAmount`, `StripeScale`).
+* Decision: armor positions are computed from each dino's bone regions, so new species get armor automatically.
+* Tested: all 5 build, slots correct (img/A-armor-raptor.png, A-armor-trex.png, A-armor-stegosaurus.png).
+  Not yet seen moving in PIE.
+* Crash note: the editor crashed once (assertion in a Map property) when my script edited BPC_DinoVisual right after
+  deleting and recreating the meshes it references; the raptor entry was left empty. Fixed the entry; the script now
+  writes into the existing meshes and never deletes them.
+
 ### 2026-12-19: realistic dinos (Youssef asked: "as real as possible")
 * **Smooth high-detail meshes** `Dinos/Meshes/SK_<species>_HD` (made with Geometry Script from the imported dinos, which
   stay untouched): the web models are triangle soups (every triangle separate, hence the facets); the copies are
