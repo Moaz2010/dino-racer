@@ -46,8 +46,19 @@ Overnight list (docs/agents/overnight-2026-12-19.md, B prompt):
   the road, the index number twice on top of the beam (readable from the race camera). Idle: orange, slowly
   breathing. SetPassed(true): green + a green shell burst that grows and fades in 0.7 s. SetIndex(Int) sets the
   number. Tested in PIE (gate 1 passed, gate 2 idle). Request for C logged below.
-- [ ] N4. Lava and world: lava floor animation check, rock walls under the road, volcano backdrop, dusk lighting
-  and fog in L_Race, embers.
+- [x] N4. Lava and world (`img/B-8-themes.png`, rows: jungle, canyon, swamp, volcano):
+  * Lava floor (M_Floor, our own port of the web lava.js): drifting crust plates, glowing cracks that widen in slow
+    hot spots, white-hot seams, and now slow molten rivers winding through the crust (new `River` parameter per
+    theme: volcano 0.8, jungle 0.6, canyon 0, swamp 0.35).
+  * Rock walls under the road: the rock lips (N2) run from the road edge down into the lava on both sides.
+  * `World/BP_WorldLook`: sun (shadows) + cool rim light, sky light tinted like the web hemisphere light, a sky
+    dome (gradient + sun glow, per theme), height fog in the theme's sky colour starting at the web fog distance,
+    8 backdrop mountains 580 to 750 m out (volcano: dark cones with glowing lava streaks and craters; jungle:
+    green hills; canyon: mesas; swamp: low dark mounds), and one post-process component per theme (white balance,
+    saturation, contrast, gain, bloom, vignette, fixed exposure). `ApplyTheme(Theme)`; it reads the track
+    builder's theme at BeginPlay and BP_TrackBuilder's BPI_Track SetTheme now calls it too.
+  * `World/Maps/L_Race`: one BP_WorldLook + one BP_TrackBuilder, nothing else (no pawn, camera or GameMode).
+  * Embers: with the Niagara task (N5).
 - [ ] N5. Hazard FX (Niagara): geyser warning and eruption, tar bubbles, boost glow, bumper pop.
 - [ ] N6. Performance: 4 dinos on a 300 m course at about 60 fps.
 
@@ -87,6 +98,9 @@ Pass 3:
 - Hazard looks follow the web hazards.js (same colours and animation timings); the geyser column is orange-red,
   never yellow (yellow is a player colour).
 
+- The look uses a sky dome instead of SkyAtmosphere so each theme gets its exact web sky colour (volcano dark red
+  dusk, canyon warm, jungle teal, swamp dark green); fog colour = sky colour, so far things melt into the sky.
+- Exposure is fixed (histogram min = max = 0 EV) so the bright lava never pumps the exposure while racing.
 - Dressing pieces are visual only (NoCollision): racers stay governed by GetTrackInfo's OnTrackHalfWidth (528 cm),
   the lip starts at 540 cm so it never sits on the drivable part.
 
