@@ -25,12 +25,22 @@ Pass 1 (works, simple looks):
   meshes in the builder's colour, red slabs on cells that break the rule), GetHazardCells, ShowHazardCursor (the
   hazard's real area at its lane + an arrow, red when not allowed), PlaceHazard. (tested by the bench above;
   DrawHand takes about 0.15 s in Blueprint, once per build turn.) Looks of ghost and cursor get polished in pass 2.
-- [ ] 4. Hazards: `World/Hazards/BP_Hazard_Base` + tar, boostpad, log, bumper, geyser (BPI_Hazard GetHit from
-  DT_Hazards, OnRacerHit reactions), HazardsAt.
+- [x] 4. Hazards: `World/Hazards/BP_Hazard_Base` + tar, boostpad, log, bumper, geyser (BPI_Hazard GetHit from
+  DT_Hazards, OnRacerHit reactions), HazardsAt. (tested by the bench: tar Slow, geyser Launch only while erupting,
+  bumper Knock with push, no runtime errors in the log.)
 Pass 2 (looks):
-- [ ] 5. Materials: M_Stone (normal map), M_Checker, M_Floor (lava HLSL port, per theme instances), boost pad
-  chevrons, tar gloss, geyser warning glow, rails and props materials.
+- [x] 5. Materials: M_Stone (world-space cobbles, theme tint, glowing foot), M_Checker, M_Floor (port of the web
+  lava shader as a Custom HLSL node, 4 theme instances), M_Kerb, M_Glow, M_Flat, M_Ghost, M_Boost (scrolling
+  chevrons), M_HazardFX (translucent glow), hazard instances. All compile, 0 errors. Road seam fix: the web stone
+  texture has dark shading baked into its left and right edges (it was made for the road's mesh UVs), which made a
+  dark band every tile in world space; the import is now the seamless centre block (256 px, TileCm 280) and the
+  road is clean (`img/B-5-road-seamless.png`).
 - [ ] 6. Real hazard models from engine shapes; start and finish gates; guard rails for SetWalls.
+  Hazard models done (`img/B-4-hazards.png`): tar pit (crusty rim, glossy purple-black pool, 5 bubbles that swell
+  and pop), boost pad (7 x 5 m plate, orange chevrons scrolling down the road), fallen log (two stacked trunks with
+  cut ends and branches, filling the 6 x 3.8 m box), bumper (stone post with a glowing band, springy squash on
+  OnRacerHit), geyser (rock vent whose pool heats from dark red to orange, pulsing warning disc and swelling bubble
+  from WarnStart, lava column while Active). Gates and rail check still to do.
 - [ ] 7. Theme props (volcano, jungle, canyon, swamp), instanced, off the road.
 - [ ] 8. Niagara (`World/FX`): embers, geyser warning + eruption, tar bubbles, bumper flash, boost shimmer,
   ambient per theme.
@@ -50,6 +60,9 @@ Pass 3:
   Push (Wall): box = shortest way out, circle = radial. Dir: Knock/Launch = away from the hazard, Boost = road forward.
 - DrawHand flood fill cap 200 cells (web 260) to keep the Blueprint loop count low; behaviour is the same on the
   endless grid.
+
+- Hazard looks follow the web hazards.js (same colours and animation timings); the geyser column is orange-red,
+  never yellow (yellow is a player colour).
 
 ## Requests for A/B/C
 
