@@ -168,6 +168,9 @@ export function placeBuildCamera(camera, samples, extra = [], dt = 0, from = 0, 
   camera.lookAt(buildLookNow);
   camera.up.set(0, 1, 0);
   camera.fov = fov;
+  // A long course puts the camera hundreds of metres up: push the far plane out so the floor is not clipped away
+  // (review: the first build frames showed only fog). The race views set it back to 900.
+  camera.far = Math.max(900, height * 1.8);
   camera.updateProjectionMatrix();
 }
 

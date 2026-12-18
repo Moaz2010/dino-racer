@@ -316,9 +316,16 @@ kbd {
   left: 18px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
+  max-width: min(520px, calc(100vw - 36px));
 }
 .g-banner {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-sizing: border-box;
   font: 22px/1 var(--g-display);
   text-transform: uppercase;
   background: var(--c);

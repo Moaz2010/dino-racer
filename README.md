@@ -1,10 +1,16 @@
 # Dino Racer
 
-An original 3D kart-style racing game where dinosaurs race on one track and use weapons.
-Three.js + Vite, physics for projectiles with cannon-es. Course graphics project; the full plan is in `docs/PLAN.md`.
+An original 3D party racing game with dinosaurs, made with Three.js for our CSC317 Computer Graphics course.
+Each round the players **build the course together** (a hand of road pieces and a hazard each), then **race** it on
+one shared screen. Fall off the road and you sink; drop off the screen and you are out for the round.
+Winner **+3**, runner-up **+1**, **first to 10** wins. 1 to 4 local players on keyboards and gamepads; the AI fills
+empty seats. Four species (Raptor, Triceratops, Pteranodon, T-Rex, plus a Stegosaurus), a shove for everyone and
+four weapons (Egg Bomb, Tail Swipe, Roar Wave, Speed Meteor).
 
-**Team:** Youssef (A, dinos and animation), Adham (B, track, world and graphics), Moaz (C, gameplay).
-Each person has a guide with a ready first prompt for Claude Code in `docs/agents/`.
+**Play it:** https://dino-racer-xi.vercel.app (game.iqraxis.com once its DNS record is added).
+
+**Team:** Youssef Maged (A, dinos and animation), Adham Ahmed Atia (B, world and graphics), Moaz Hassan
+El-Garawany (C, gameplay and integration). Each person has a guide in `docs/agents/`.
 
 ## Run it
 
@@ -13,36 +19,68 @@ You need Node.js 20 or newer.
 ```bash
 npm install      # first time only
 npm run dev      # open the link it prints (http://localhost:5173)
-npm run build    # production build into dist/ (must pass before you push)
+npm run build    # production build into dist/
+npm run preview  # serve the production build
 ```
 
-Press **Enter** (or click Play) on the start menu. Controls: **WASD or arrows** drive, **Shift** drift (hold while
-turning, release for a boost), **Space** use item, **R** respawn at your last checkpoint, **Esc** pause, **M** mute.
-Open the **Tuning** panel (top right) to change speed, steering, drift, camera, lava flow and sun live.
-The fps counter is in the top-right corner. Target: 60 fps on a normal laptop.
+URL options: `?world=jungle` (start in one world), `?debug` (fps meter and Tuning panel), `?nopost` (no
+post-processing).
 
-## What is in the game so far
+## Controls
 
-* A closed grey-box test track (`src/world/track.js`) with barrier posts, 8 checkpoint gates (red = start),
-  a lava strip with a custom `ShaderMaterial` (`src/world/lava.js`), a ramp, shadows from the sun.
-* You (green T-Rex box) against 3 AI dinos, 3 laps, countdown, positions, lap times, results screen.
-* Arcade kart physics: acceleration curve, drift boosts, jumps, bumps, off-track slowdown, checkpoint respawn.
-* Item boxes with 4 weapons: **Egg Bomb**, **Tail Swipe**, **Roar Wave**, **Speed Meteor**.
-* Placeholder sounds (beeps) until real files are added in `public/assets/audio/` (names in `src/gameplay/sound.js`).
-* `.glb` swap: drop a model in `public/assets/models/` with the right name and the box becomes the model.
+In the lobby each player presses their shove key (or a pad's A) to join and left / right to pick a dino; Enter
+(or a pad's Start, or the Start race button) starts the match.
+
+| Device | Drive | Shove (join) | Weapon | Drift |
+|---|---|---|---|---|
+| Keyboard 1 | W A S D | Q | E | Left Shift |
+| Keyboard 2 | Arrow keys | Right Shift | Right Ctrl | |
+| Keyboard 3 | I J K L | U | O | |
+| Keyboard 4 | Numpad 8 4 5 6 | Numpad 7 | Numpad 9 | |
+| Gamepad | Stick or D-pad, A / RT go, B / LT brake | X / RB (A joins) | Y / LB | |
+
+* **C** (or a pad's Back): switch between the shared leader camera and your orbit chase camera.
+* **Mouse:** drag to orbit the chase camera, wheel to zoom; in the build phase click a card to play it and use the
+  wheel to zoom the map. **Gamepad right stick** orbits the chase camera.
+* **G** (lobby): world: rotate every round, or Volcano, Jungle, Canyon or Tar Swamp. **T** (lobby): weapons on/off.
+* **Esc** (or P) pause, **M** mute.
+
+## The four worlds
+
+| World | Floor (same shader, other uniforms) | Look |
+|---|---|---|
+| Volcano | lava with glowing cracks | basalt road, dusk light, cinder cones |
+| Jungle | fast river | mossy stones, trees, lily pads |
+| Canyon | sinking quicksand | red sandstone, hoodoos, cacti |
+| Tar Swamp | bubbling tar | rotten boardwalk, dead trees, glowing mushrooms |
+
+## Course requirements (details in the report)
+
+The full report is `docs/submission/CSC317_FinalReport_DinoRacer.pdf` (source: `docs/submission/build_report.py`).
+
+| Requirement | Where |
+|---|---|
+| Real-time 3D, 30 to 60 fps | Three.js scene; targets 60 fps with an adaptive quality ladder (`src/core/renderer.js`); about 55 fps average on an Iris Xe laptop in a play-test |
+| User-controlled camera | Orbit chase camera, `createOrbitCamera` in `src/gameplay/camera.js` (C, mouse, wheel, right stick) |
+| Light with diffuse / specular | Hemisphere + shadowed sun + rim light (`src/world/lighting.js`), `MeshStandardMaterial` |
+| Textures and materials | Procedural normal and roughness mapped stone (`src/world/stoneTextures.js`), emissive walls, per-world tints (`src/world/themes.js`) |
+| Custom shaders | Floor (`src/world/lava.js`), boost pad (`hazards.js`), build ghost (`src/gameplay/build.js`), particles (`effects.js`), post chain (`src/core/renderer.js`), sky dome, outlines (`match.js`) |
+| 3 input types + animation | Keyboard, mouse, gamepad; skeletal dino clips, animated hazards, particles |
+| Clear objective | +3 / +1 per round, first to 10 |
+
+Submission pack: `docs/submission/` (report, team contribution sheet, demo video plan, gameplay capture).
 
 ## Folders (who owns what)
 
 | Folder | Owner | What |
 |---|---|---|
 | `src/dinos/` | **A (Youssef)**: dinos and animation | racer visuals, weapon models, animations |
-| `src/world/` | **B (Adham)**: world and graphics | track, sky, lights, shadows, shaders, particles, bloom, mini-map |
-| `src/gameplay/` | **C (Moaz)**: gameplay | driving, camera, laps, AI, items, HUD, menus, sound |
+| `src/world/` | **B (Adham)**: world and graphics | grid course, hazards, lights, shadows, shaders, textures, themes, props |
+| `src/gameplay/` | **C (Moaz)**: gameplay | match and rounds, build phase, driving, cameras, AI, weapons, HUD, menus, sound and music |
 | `src/core/` | shared | renderer, game loop, keyboard input, `.glb` loader, tuning panel |
 | `src/main.js` | shared | wires the parts together; keep it short |
 | `public/assets/models/` | A and B | `.glb` files |
 | `public/assets/textures/` | B (and A) | textures, normal maps, `fx_*.png` sprites |
-| `public/assets/audio/` | C | sounds and music |
 
 ## How to add a .glb model
 
@@ -66,6 +104,6 @@ Big model? Compress it: `npx @gltf-transform/cli optimize in.glb out.glb` (ask f
 * Free licences only (CC0 best, CC-BY needs a credit). Every borrowed file gets a line in `CREDITS.md`.
 * Original game: no characters, art, sounds or names copied from existing games.
 
-## Deploy (Day 5)
+## Deploy
 
-`npm run build`, then deploy the `dist/` folder (Vercel: framework preset "Vite").
+`npm run build`, then deploy the `dist/` folder (Vercel: framework preset "Vite"). Live at https://dino-racer-xi.vercel.app.

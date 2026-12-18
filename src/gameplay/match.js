@@ -234,9 +234,11 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       ruleCam.updateProjectionMatrix();
     }
     if (camMode === 'orbit') {
+      camera.far = 900;
       orbitCam.update(dt);
       return;
     }
+    camera.far = 900;
     camera.position.copy(ruleCam.position);
     camera.quaternion.copy(ruleCam.quaternion);
     camera.up.set(0, 1, 0);
@@ -287,6 +289,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     const sway = Math.sin(lobbyTime * 0.25) * 2.5;
     camera.position.copy(f.pos).addScaledVector(f.fwd, 17).addScaledVector(f.side, sway).setY(5.2);
     lobbyLook.copy(f.pos).addScaledVector(f.fwd, -1).setY(1.2);
+    camera.far = 900;
     camera.lookAt(lobbyLook);
     camera.fov = 42;
     camera.updateProjectionMatrix();
@@ -659,8 +662,9 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     w.dino.setAnimation('win');
     w.dino.update(dt);
     const a = finalTime * 0.35;
-    camera.position.set(w.position.x + Math.sin(a) * 15, 9, w.position.z + Math.cos(a) * 15);
-    lobbyLook.copy(w.position).setY(w.position.y - 3.5); // the champion sits in the top half, above the card
+    camera.far = 900;
+    camera.position.set(w.position.x + Math.sin(a) * 22, 8, w.position.z + Math.cos(a) * 22);
+    lobbyLook.copy(w.position).setY(w.position.y - 5.5); // the champion stands in the top third, above the card
     camera.lookAt(lobbyLook);
     camera.fov = 40;
     camera.updateProjectionMatrix();
@@ -834,10 +838,11 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       if (raceTime <= 4 || ending >= 0) continue;
       r.offscreen = onScreen(r.position) ? 0 : r.offscreen + dt;
       // Early in the race a dino gets longer to fight its way back onto the screen.
-      if (r.offscreen > (raceTime < 12 ? 1.5 : OFFSCREEN_GRACE)) knockOut(r, 'off screen');
+      if (r.offscreen > (raceTime < 15 ? 1.5 : OFFSCREEN_GRACE)) knockOut(r, 'off screen');
     }
     if (post) {
-      post.danger = THREE.MathUtils.damp(post.danger, danger, 8, dt);
+      // The red edge glow belongs to the shared screen; in the chase view the name tags still pulse instead.
+      post.danger = THREE.MathUtils.damp(post.danger, camMode === 'orbit' ? 0 : danger, 8, dt);
       const boosting = humans.some((h) => h.boost > 0 && !h.out && h.sink <= 0);
       post.speed = THREE.MathUtils.damp(post.speed, boosting ? 1 : 0, 6, dt);
     }

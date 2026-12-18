@@ -122,6 +122,7 @@ export function resetRacer(racer, spawn, data) {
   Object.assign(racer, {
     speed: 0, vy: 0, groundVy: 0, grounded: true, airtime: 0, driftYaw: 0, boost: 0, boostKind: null,
     stun: 0, spin: false, invuln: 0, ghost: 0, fresh: 0, sink: 0, sinkCause: '', respawnTimer: 0, out: false,
+    awaitingRespawn: false,
     nextCheckpoint: 0, finished: false, finishTime: 0, finishPlace: 0, item: null, itemHeld: 0, shoveCooldown: 0,
   });
   racer.vel.set(0, 0, 0);
@@ -195,6 +196,7 @@ export function respawn(racer, point) {
     fresh: 3, // seconds the AI leaves a respawned dino alone (stops two AIs shoving each other in forever)
   });
   racer.dino.root.visible = true;
+  racer.awaitingRespawn = false;
 }
 
 /**
@@ -205,6 +207,9 @@ export function integrateRacer(racer, controls, dt, { data, events }) {
   const T = tuning;
   const root = racer.dino.root;
   if (racer.out) return;
+  // Sunk and waiting for the race to respawn us (or knock us out): do nothing until then. Without this, the
+  // second physics substep of the same frame drove the sunk dino on from under the lava and it "fell" again.
+  if (racer.awaitingRespawn) return;
 
   // ---- Falling or sinking: the race respawns us (or knocks us out) when sink reaches 0
   if (racer.sink > 0) {
@@ -221,7 +226,10 @@ export function integrateRacer(racer, controls, dt, { data, events }) {
       racer.position.y -= 2.6 * dt; // sinks into lava / falls off the edge
       racer.position.addScaledVector(racer.vel, dt * 0.3);
     }
-    if (racer.sink <= 0) events?.push({ type: 'sunk', racer });
+    if (racer.sink <= 0) {
+      racer.awaitingRespawn = true;
+      events?.push({ type: 'sunk', racer });
+    }
     return;
   }
 
