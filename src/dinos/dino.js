@@ -81,7 +81,7 @@ export const dinoTuning = {
   maxPitch: 0.3, // radians
   runScaleMin: 0.6, // slowest and fastest run cycle
   runScaleMax: 1.8,
-  ghostOpacity: 0.4,
+  ghostOpacity: 0.65, // was 0.4: respawned dinos read as washed-out ghosts in review (Sat 19, gameplay pass)
   bumpSquash: 0.45, // how much bump(1) squashes a mass-1 dino
   tagHeight: 3, // name tag anchor above the feet (metres); the tag is drawn above it on screen
   tagSize: 5, // name tag width (metres): readable from the high shared camera

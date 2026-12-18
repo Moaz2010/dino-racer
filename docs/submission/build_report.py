@@ -453,26 +453,31 @@ story += [
 
 # ---- 5. Screenshots
 shots = [
-    ('01-lobby.png', 'Figure 1. Lobby: four seats with their dinosaurs, player colours, weapons and world options. '
-     'Lit by the hemisphere, sun and rim lights.'),
-    ('02-build-overview.png', 'Figure 2. Build phase: the camera shows the whole course, Player 2 picks one of '
-     'three cards (two road pieces and a hazard).'),
-    ('03-build-hazard.png', 'Figure 3. Placing a hazard (bumper) with the cursor. Top-down build camera over the '
-     'Voronoi lava shader.'),
+    ('01-lobby.png', 'Figure 1. Lobby: four seats with their dinosaurs and player colours, and the match options '
+     '(world, walls, weapons). Lit by the hemisphere, sun and rim lights.'),
+    ('02-build-overview.png', 'Figure 2. Build phase: the camera shows the whole course and a builder picks one of '
+     'three cards (road pieces and a hazard); every card in a hand can be played.'),
+    ('03-build-hazard.png', 'Figure 3. Placing a hazard with the cursor (keys or mouse). Top-down build camera '
+     'over the Voronoi floor shader.'),
     ('04-countdown.png', 'Figure 4. Countdown at the start line, with the camera looking up the road. Note the '
      'player-colour outlines and rings.'),
     ('05-race-volcano.png', 'Figure 5. Race in the Volcano world, shared leader camera. Item boxes, dust '
      'particles and bloom on the glowing walls.'),
     ('06-chase-camera.png', 'Figure 6. The user-controlled orbit chase camera (C): a low angle behind Player 1, '
-     'with the sky dome, props and a "SIZZLE!" lava fall.'),
-    ('08-race-jungle.png', 'Figure 7. Jungle world: the same floor shader with river colours, mossy path tint and '
-     'lily pad props.'),
-    ('09-race-canyon.png', 'Figure 8. Canyon world: quicksand floor, red sandstone path, hoodoo props, a warm sun.'),
-    ('10-race-swamp.png', 'Figure 9. Tar Swamp world: green-glowing tar, wooden path tint, glowing mushrooms.'),
-    ('11-hazards.png', 'Figure 10. Hazards close up from a low angle: tar pit, item boxes, boost pad, log and '
-     'bumper, with shadows from the sun.'),
-    ('07-scoreboard.png', 'Figure 11. Scoreboard after a round: the winner gets +3 and the runner-up +1. First '
+     'with the sky dome and props.'),
+    ('08-race-jungle.png', 'Figure 7. Jungle world with Walls On: guard rails with a kerb-striped top and posts, '
+     'the same floor shader with river colours.'),
+    ('09-race-canyon.png', 'Figure 8. Canyon world with Walls On: red and white kerbs, quicksand floor, red '
+     'sandstone path, hoodoo props.'),
+    ('10-race-swamp.png', 'Figure 9. Tar Swamp world with open edges: green-glowing tar, wooden path tint, glowing '
+     'mushrooms.'),
+    ('11-hazards.png', 'Figure 10. Hazards close up from a low angle, with shadows from the sun.'),
+    ('14-boostpad.png', 'Figure 11. Boost pads seen from behind the start line: the shader chevrons point the '
+     'driving direction and scroll forward.'),
+    ('07-scoreboard.png', 'Figure 12. Scoreboard after a round: the winner gets +3 and the runner-up +1. First '
      'to 10 wins.'),
+    ('13-final.png', 'Figure 13. Match winner: the champion on a pedestal in a golden light pillar (additive '
+     'blending, bloom), confetti particles, results on the left.'),
 ]
 story += [CondPageBreak(90 * mm), P('5. Screenshots', 'h1'),
           P('Captured from the production build at 1440 x 900 (scripted with Playwright, tools/shots.cjs). They '

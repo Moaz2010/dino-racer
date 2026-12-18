@@ -90,7 +90,8 @@ export function createBuild({ scene, course, data }) {
         float chev = fract((vUv.y * 0.12 + abs(vUv.x - 0.5) * 0.9) - uTime * 0.9);
         float arrow = smoothstep(0.0, 0.06, chev) * (1.0 - smoothstep(0.22, 0.3, chev));
         float pulse = 0.75 + 0.25 * sin(uTime * 6.0);
-        vec3 col = mix(stone, uColor, 0.45) * 0.9 + uColor * (arrow * 0.6 + edge * 2.6 * pulse) + uFlash * 3.0;
+        // Kept at or below 1.0 (no bloom) so the ghost keeps its colour over bright floors; only the drop flash blooms.
+        vec3 col = min(mix(stone, uColor, 0.55) * 0.75 + uColor * (arrow * 0.7 + edge * 1.3 * pulse), vec3(1.0)) + uFlash * 3.0;
         float a = clamp(0.62 + arrow * 0.2 + edge + uFlash, 0.0, 1.0);
         gl_FragColor = vec4(col, a);
       }

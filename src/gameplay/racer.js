@@ -135,6 +135,7 @@ export function resetRacer(racer, spawn, data) {
   racer.hazardTypes = new Set();
   racer.dino.root.visible = true;
   racer.dino.root.rotation.set(0, racer.heading, 0);
+  racer.dino.setGhost?.(false); // solid on the grid (a respawn ghost from the last round must not carry over)
   racer.dino.setAnimation('idle');
 }
 

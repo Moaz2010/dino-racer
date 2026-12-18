@@ -703,7 +703,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     const gold = new THREE.Color(2.4, 1.7, 0.6); // above 1: blooms
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(1.9, 2.6, 40, 32, 1, true),
-      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.045, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.03, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
     beam.position.y = 20;
     const ring = new THREE.Mesh(
@@ -832,7 +832,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     // a sideways shot of the horizon for a second (review, Fri 18).
     const first = buildTime === 0;
     buildTime += dt;
-    const tail = buildTime < 1.8 ? 0 : course.samples.length - 11 * data.perCell;
+    const tail = buildTime < 1.8 ? 0 : course.samples.length - 8 * data.perCell;
     placeBuildCamera(camera, course.samples, build.extraPoints(), first ? 0 : dt, tail, buildZoom);
     setBuildLook(true);
   }

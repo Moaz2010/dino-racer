@@ -8,7 +8,7 @@ export const HAZARDS = {
   boostpad: { type: 'boostpad', name: 'Boost Pad', text: 'Top speed x1.45 for 0.9 s', danger: 0 },
   log: { type: 'log', name: 'Fallen Log', text: 'Solid: dinos bounce off', danger: 1 },
   bumper: { type: 'bumper', name: 'Bumper', text: 'Launches dinos away', danger: 2 },
-  geyser: { type: 'geyser', name: 'Lava Geyser', text: 'Erupts every 3 s: knocks you out', danger: 3 },
+  geyser: { type: 'geyser', name: 'Geyser', text: 'Erupts every 3 s: knocks you out', danger: 3 },
 };
 
 const PIECE_TEXT = {

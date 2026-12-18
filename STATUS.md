@@ -104,11 +104,18 @@ Moaz's list after playing the live build. A fresh agent continues from here (tic
    Off = open edges over the lava (as before). URL: ?walls=1.
 4. [x] One world per match: lobby world picker (Volcano, Jungle, Canyon, Tar Swamp, Random); Random rolls once at
    the match start; no per-round rotation. URL: ?world=jungle or ?world=random.
-5. [~] Finish and polish: lobby options card, ROUND n title card (world and walls rule), soft fade between
-   phases, final screen with the champion in a golden light pillar (card on the left), floor big enough for the
-   whole-course overview, ?test exposes window.__game without debug panels. Still to do: full matches in every
-   world with walls on and off, phone shots, independent designer score, build, commit, push, deploy, submission
-   screenshots.
+5. [x] Finish and polish: lobby options card, ROUND n title card (world and walls rule), soft fade between
+   phases, final screen with the champion on a basalt pedestal in a golden light 30 m past the finish (others
+   hidden, card on the left), floor big enough for the whole-course overview, ?test exposes window.__game without
+   debug panels (a backspace byte had replaced  in the regex). Review fixes: build ghost kept below the bloom
+   threshold (was a white blob on bright floors), build camera settles on the last 8 cells, hazard label clamped
+   on screen, banners fade in, weapon chip no longer re-pops 10 times a second, opaque scores card, no "still
+   racing" on the final card, ghost opacity 0.4 -> 0.65 (dino.js tuning), "Geyser" card name in every world.
+   Tested in Playwright: every world with walls on and off (walls on: 0 lava falls; off: 4 to 7), Random keeps one
+   world, phone 390 lobby/build/race, 36 hands checked (all 3 playable cards), every piece type played by P1,
+   mouse drops and refused clicks; 47 to 57 fps (GPU shared). Deployed (dino-racer-xi.vercel.app, index-BAKXHqdP).
+   docs/submission/img and the report PDF regenerated (13-final.png, 14-boostpad.png added).
+   Open: danger vignette strength, confetti shape, phone lobby hero, Roar Wave ring size (review notes).
 
 ### Course requirements map (for the report and the demo)
 | Requirement | Where |

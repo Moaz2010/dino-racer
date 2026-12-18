@@ -201,7 +201,6 @@ kbd {
   padding: 3px 9px;
   font-size: 13px;
   box-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
-  animation: g-pop 0.3s var(--g-ease);
 }
 .g-itemchip.empty {
   background: rgba(246, 234, 210, 0.08);
@@ -340,7 +339,8 @@ kbd {
 }
 @keyframes g-banner {
   0% {
-    transform: translateX(-120%);
+    transform: translateX(-28px);
+    opacity: 0;
   }
   12%,
   85% {
@@ -1284,6 +1284,19 @@ kbd {
 @keyframes g-wipe {
   0% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+/* Scores: an opaque card (the course used to show through the rows). */
+.g-scorecard {
+  background: rgba(26, 17, 14, 0.95);
+}
+.g-scorecard .g-hint {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--g-bone);
+}
+.g-final .g-barres {
+  display: none; /* round results ("still racing") mean nothing on the match result */
 }
 
 /* Final (Sat 19): the champion stands on the right in a golden light; the results card sits on the left. */

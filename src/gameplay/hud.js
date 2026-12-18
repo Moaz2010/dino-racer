@@ -489,6 +489,8 @@ export function createHud(handlers) {
       if (!pos) return;
       const p = project(pos, camera, 6);
       p.y -= 56; // well above the model, so you can see what you are dropping
+      p.y = Math.max(p.y, 78); // never clipped by the top of the screen
+      p.x = Math.min(Math.max(p.x, 130), window.innerWidth - 130);
       el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
       el.style.setProperty('--c', color);
       el.classList.toggle('bad', !ok);
