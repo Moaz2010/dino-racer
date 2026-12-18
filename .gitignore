@@ -11,3 +11,13 @@ package-lock.json
 .vercel*
 docs/submission/*.webm
 dist-next/
+
+# Unreal project (unreal/Dino_overdrive): generated folders, never commit
+unreal/**/Binaries/
+unreal/**/Intermediate/
+unreal/**/Saved/
+unreal/**/DerivedDataCache/
+unreal/**/Content/Developers/
+unreal/**/Content/Collections/
+unreal/**/.vs/
+unreal/**/*.sln

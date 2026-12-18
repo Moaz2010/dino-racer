@@ -143,17 +143,21 @@ class Context:
         unreal.log(f"[DinoRacer] {self.name}: {len(self.rows)} key mappings")
 
     def _write(self, mappings):
-        # UNSURE: UE 5.0 to 5.4 keep the list in "mappings"; newer versions moved it into
-        # "default_key_mappings.mappings". Try both.
-        try:
-            self.imc.set_editor_property("mappings", mappings)
-            return True
-        except Exception:
-            pass
+        # UE 5.5+ (checked on 5.9): the list lives in "default_key_mappings.mappings". The old "mappings" property
+        # still exists but is deprecated and is ignored there, so write the new one first and empty the old one.
         try:
             data = self.imc.get_editor_property("default_key_mappings")
             data.set_editor_property("mappings", mappings)
             self.imc.set_editor_property("default_key_mappings", data)
+            try:
+                self.imc.set_editor_property("mappings", [])
+            except Exception:
+                pass
+            return True
+        except Exception:
+            pass
+        try:  # UE 5.0 to 5.4
+            self.imc.set_editor_property("mappings", mappings)
             return True
         except Exception as err:
             unreal.log_warning(f"[DinoRacer] {self.name}: could not write the mapping list ({err}); using map_key")

@@ -49,6 +49,22 @@ If you need something from another area, write it in STATUS.md under "blocked" o
 * `loadModelInto(group, 'file.glb', { placeholder })` (in `src/core/assets.js`) swaps a box for a model.
 * Add live sliders in your own lil-gui folder (`gui.addFolder('World (B)')`).
 
+## Unreal version (from Fri 18 Dec)
+
+The Unreal Engine 5.9 project is in the repo: **`unreal/Dino_overdrive/`** (Blueprint only, Git LFS for
+`.uasset`/`.umap`; run `git lfs install` once, then `git pull`). Everything lives under `/Game/DinoRacer`.
+Read `docs/handoff/2026-12-18-unreal-setup-moaz.md` first: what exists, which folders each person owns, and how
+to merge. Same three areas as above (A dinos, B world, C gameplay + weapons). Rules for Unreal:
+* Never re-run the kit scripts in a second copy of the project: the structs and Data Tables must exist once, or
+  Blueprints that use them break. Ask Moaz (C) to add a field or a row.
+* `.uasset` files cannot be merged: edit only your own folders, say "I take BP_X" in the team chat first, pull before
+  you open the editor, commit and push as soon as a step works.
+* Tunable numbers come from the web code through `node unreal-kit/tools/make-data.mjs` into `unreal-kit/data/*.csv`,
+  then `import_data_tables.py` refills the tables in place.
+* Claude running inside the Unreal editor (its built-in assistant with editor tools) can create Blueprints, structs,
+  Data Tables and run editor Python itself, so the node-by-node guides in `unreal-kit/blueprints/` are now specs,
+  not click lists.
+
 ## Asset rules (everyone)
 
 * `.glb` only, 1 unit = 1 metre, Y up, dinos face -Z, origin at the feet.

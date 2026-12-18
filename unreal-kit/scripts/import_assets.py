@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() els
 SOURCE_DIR = os.path.normpath(os.path.join(HERE, "..", "assets")) if HERE else r"C:/dino-racer/unreal-kit/assets"
 DEST_ROOT = "/Game/DinoRacer/Meshes"
 
-FORWARD_FIX_YAW = 0.0  # degrees added around Z at import if the axis check says the model faces the wrong way
+FORWARD_FIX_YAW = 90.0  # measured on UE 5.9: glTF import faces -Y, +90 makes it +X (axis check + dino head bones)
 EXTRA_SCALE = 1.0  # multiply on top of the importer's own metres -> centimetres (keep 1.0 unless the check fails)
 
 
@@ -56,21 +56,22 @@ def make_pipeline():
 
 
 def import_file(path, pipeline):
-    dest = f"{DEST_ROOT}/{kind_for(os.path.basename(path))}"
-    task = unreal.AssetImportTask()
-    task.set_editor_property("filename", path)
-    task.set_editor_property("destination_path", dest)
-    task.set_editor_property("automated", True)  # no dialogs
-    task.set_editor_property("replace_existing", True)
-    task.set_editor_property("save", True)
+    """Imports one .glb into its own folder (<kind>/<file name>) so materials of different files never collide.
+
+    Checked on UE 5.9: an Interchange pipeline must be passed as an override pipeline through InterchangeManager;
+    AssetImportTask ignores it. Grey-box files (gb_*) go to Meshes/Greybox/<kind>.
+    """
+    name = os.path.splitext(os.path.basename(path))[0]
+    base = f"{DEST_ROOT}/Greybox" if name.startswith("gb_") else DEST_ROOT
+    dest = f"{base}/{kind_for(name)}/{name}"
+    params = unreal.ImportAssetParameters()
+    params.is_automated = True
+    params.replace_existing = True
     if pipeline is not None:
-        # UNSURE: since UE 5.2 an Interchange pipeline object can be passed as the task's options.
-        try:
-            task.set_editor_property("options", pipeline)
-        except Exception as err:
-            unreal.log_warning(f"[DinoRacer] pipeline not accepted as task options ({err}); default import")
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-    paths = list(task.get_editor_property("imported_object_paths") or [])
+        params.override_pipelines = [unreal.SoftObjectPath(pipeline.get_path_name())]
+    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+    manager.import_asset(dest, unreal.InterchangeManager.create_source_data(path), params)
+    paths = [p for p in unreal.EditorAssetLibrary.list_assets(dest, recursive=True)]
     if not paths:
         unreal.log_error(f"[DinoRacer] nothing imported from {path}. Is the glTF Importer / Interchange plugin on?")
     return paths

@@ -179,41 +179,44 @@ Row name: Default (single row). Source: `src/gameplay/rounds.js, match.js, build
 | 18 | `ScoresMinTime` | Float | s the scoreboard stays before it can be skipped |
 | 19 | `ScoresAutoTime` | Float | s before the next round starts by itself |
 | 20 | `OffscreenGrace` | Float | s fully off screen before you are out |
-| 21 | `OffscreenCheckAfter` | Float | s after GO before the off-screen rule starts |
-| 22 | `OnScreenRadius` | Float | cm: a racer is on screen while a sphere this big touches the view |
-| 23 | `SinkTime` | Float | s sinking before respawn or out |
-| 24 | `RespawnBack` | Float | cm back along the centre line |
-| 25 | `RespawnStun` | Float | s |
-| 26 | `GhostTime` | Float | s of ghost after the respawn stun |
-| 27 | `RespawnLanes` | Array of Float | cm sideways offsets tried in order for a safe respawn |
-| 28 | `SpawnLanes` | Array of Float | cm sideways offsets of the 4 start slots |
-| 29 | `SpawnCellFraction` | Float | start slots sit this far into cell 0 (0.5 = middle) |
-| 30 | `CamHeight` | Float | cm above the leader |
-| 31 | `CamBack` | Float | cm behind the leader along the road |
-| 32 | `CamLead` | Float | s: aim at leader position + velocity x this |
-| 33 | `CamFollow` | Float | 1/s smoothing of the aim point |
-| 34 | `CamTurnLag` | Float | 1/s smoothing of the camera yaw |
-| 35 | `CamHeadingAhead` | Integer | samples ahead of the leader used for the road direction |
-| 36 | `CamFOVVertical` | Float | deg, the web value (Three.js FOV is vertical) |
-| 37 | `CamFOVHorizontal` | Float | deg, the same view for a 16:9 UE camera (UE FOV is horizontal) |
-| 38 | `BuildCamOffset` | Vector | cm from the build focus point |
-| 39 | `BuildCamLerp` | Float | 1/s smoothing of the build camera |
-| 40 | `SeatColors` | Array of LinearColor | red, blue, yellow, green |
-| 41 | `AISkill` | Array of Float | AI top speed scale per seat |
-| 42 | `AILanes` | Array of Float | cm, each AI racing-line offset |
-| 43 | `AIWobble` | Float | cm wobble around the lane |
-| 44 | `AICornerFast` | Float | cm/s corner speed for gentle bends |
-| 45 | `AICornerSlow` | Float | cm/s corner speed for sharp corners |
-| 46 | `AIEdgeKeep` | Float | cm the AI target stays inside the edge |
-| 47 | `AICatchUpMax` | Float | max extra top speed when far behind (0.15 = +15%) |
-| 48 | `AICatchUpFullGap` | Float | cm behind the leader for the full catch-up |
-| 49 | `AIShoveDelay` | Float | s after GO before AI may shove |
-| 50 | `AIStuckTime` | Float | s slow before backing out |
-| 51 | `AIReverseTime` | Float | s backing out |
-| 52 | `AIItemHoardTime` | Float | s: AI fires any weapon held this long |
-| 53 | `ItemBoxRespawn` | Float | s before a used box comes back |
-| 54 | `ItemBoxPickupRadius` | Float | cm |
-| 55 | `ItemBoxHeight` | Float | cm above the path |
-| 56 | `ItemBoxSpacing2` | Float | cm: 2 boxes at -this and +this |
-| 57 | `ItemBoxSpacing3` | Float | cm: 3 boxes at -this, 0, +this |
-| 58 | `LavaDepth` | Float | cm: lava surface below the path top |
+| 21 | `OffscreenGraceEarly` | Float | s off screen before you are out, early in the race |
+| 22 | `OffscreenEarlyUntil` | Float | s after GO that the early grace applies |
+| 23 | `OffscreenCheckAfter` | Float | s after GO before the off-screen rule starts |
+| 24 | `WeaponsFrom` | Float | s after GO before anyone can fire a weapon |
+| 25 | `OnScreenRadius` | Float | cm: a racer is on screen while a sphere this big touches the view |
+| 26 | `SinkTime` | Float | s sinking before respawn or out |
+| 27 | `RespawnBack` | Float | cm back along the centre line |
+| 28 | `RespawnStun` | Float | s |
+| 29 | `GhostTime` | Float | s of ghost after the respawn stun |
+| 30 | `RespawnLanes` | Array of Float | cm sideways offsets tried in order for a safe respawn |
+| 31 | `SpawnLanes` | Array of Float | cm sideways offsets of the 4 start slots |
+| 32 | `SpawnCellFraction` | Float | start slots sit this far into cell 0 (0.5 = middle) |
+| 33 | `CamHeight` | Float | cm above the leader |
+| 34 | `CamBack` | Float | cm behind the leader along the road |
+| 35 | `CamLead` | Float | s: aim at leader position + velocity x this |
+| 36 | `CamFollow` | Float | 1/s smoothing of the aim point |
+| 37 | `CamTurnLag` | Float | 1/s smoothing of the camera yaw |
+| 38 | `CamHeadingAhead` | Integer | samples ahead of the leader used for the road direction |
+| 39 | `CamFOVVertical` | Float | deg, the web value (Three.js FOV is vertical) |
+| 40 | `CamFOVHorizontal` | Float | deg, the same view for a 16:9 UE camera (UE FOV is horizontal) |
+| 41 | `BuildCamOffset` | Vector | cm from the build focus point |
+| 42 | `BuildCamLerp` | Float | 1/s smoothing of the build camera |
+| 43 | `SeatColors` | Array of LinearColor | red, blue, yellow, green |
+| 44 | `AISkill` | Array of Float | AI top speed scale per seat |
+| 45 | `AILanes` | Array of Float | cm, each AI racing-line offset |
+| 46 | `AIWobble` | Float | cm wobble around the lane |
+| 47 | `AICornerFast` | Float | cm/s corner speed for gentle bends |
+| 48 | `AICornerSlow` | Float | cm/s corner speed for sharp corners |
+| 49 | `AIEdgeKeep` | Float | cm the AI target stays inside the edge |
+| 50 | `AICatchUpMax` | Float | max extra top speed when far behind (0.15 = +15%) |
+| 51 | `AICatchUpFullGap` | Float | cm behind the leader for the full catch-up |
+| 52 | `AIShoveDelay` | Float | s after GO before AI may shove |
+| 53 | `AIStuckTime` | Float | s slow before backing out |
+| 54 | `AIReverseTime` | Float | s backing out |
+| 55 | `AIItemHoardTime` | Float | s: AI fires any weapon held this long |
+| 56 | `ItemBoxRespawn` | Float | s before a used box comes back |
+| 57 | `ItemBoxPickupRadius` | Float | cm |
+| 58 | `ItemBoxHeight` | Float | cm above the path |
+| 59 | `ItemBoxSpacing2` | Float | cm: 2 boxes at -this and +this |
+| 60 | `ItemBoxSpacing3` | Float | cm: 3 boxes at -this, 0, +this |
+| 61 | `LavaDepth` | Float | cm: lava surface below the path top |

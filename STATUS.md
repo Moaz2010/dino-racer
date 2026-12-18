@@ -140,6 +140,19 @@ semi-fixed physics timestep, pooled particles (already), no per-frame allocation
 device (controls.js already maps keys to actions), stick dead zones, playtest loop with logged metrics.
 Tools: `node tools/playtest.cjs <out> <seconds> [query]` with `npm run dev` running (screenshots + round log + fps).
 
+## Unreal port (Fri 18, Claude in the Unreal editor on Moaz's laptop) - LIVE CHECKPOINT
+Project: `unreal/Dino_overdrive/` (UE 5.9, Blueprint only, Git LFS). Full note: `docs/handoff/2026-12-18-unreal-setup-moaz.md`.
+1. [x] Kit steps 1 to 8: folders, real art + grey boxes imported (+90 yaw fix, all face +X), 6 structs, 6 Data Tables
+   (regenerated from today's web code, stale constants fixed), 40 input actions + 6 mapping contexts, L_TestTrack
+   (22 cells, lava floor, spawns, item boxes, 5 hazards), local multiplayer settings. Kit scripts patched to match.
+2. [ ] C (Moaz): BP_DinoPawn with the web handling on L_TestTrack, keyboard 1 -> BP_LeaderCamera -> shove ->
+   4 weapons (BP_ItemBox, BP_Weapon_*) -> round loop -> 4 local players -> AI -> HUD.
+3. [ ] A (Youssef): pull, open the project, animation Blueprint per dino (idle/run/hit/attack/win/shove/stunned/sink/
+   knockout clips are already imported in `Meshes/Dinos/dino_*`), player-colour accent material.
+4. [ ] B (Adham): BP_TrackBuilder (`docs/handoff/2026-12-17-bp-trackbuilder.md`), M_Lava (`unreal/Scripts/
+   b_create_lava_material.py`), stone materials, hazards in `Blueprints/Hazards`.
+Blocked: none. Ask Moaz for new struct fields or Data Table rows (shared base lives once).
+
 ## A: Youssef (dinos and animation)
 * Done: tasks 1 to 10 of my guide. `DINO_TYPES` has the species table (stats, twist, file) for Raptor,
   Triceratops, Pteranodon, T-Rex (+ Stegosaurus, still in gameplay's list). 5 rigged `.glb` dinos with all 9 clips

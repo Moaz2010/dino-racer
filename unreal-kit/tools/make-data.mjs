@@ -229,7 +229,10 @@ const STRUCTS = {
       ['ScoresMinTime', 'Float', 's the scoreboard stays before it can be skipped'],
       ['ScoresAutoTime', 'Float', 's before the next round starts by itself'],
       ['OffscreenGrace', 'Float', 's fully off screen before you are out'],
+      ['OffscreenGraceEarly', 'Float', 's off screen before you are out, early in the race'],
+      ['OffscreenEarlyUntil', 'Float', 's after GO that the early grace applies'],
       ['OffscreenCheckAfter', 'Float', 's after GO before the off-screen rule starts'],
+      ['WeaponsFrom', 'Float', 's after GO before anyone can fire a weapon'],
       ['OnScreenRadius', 'Float', 'cm: a racer is on screen while a sphere this big touches the view'],
       ['SinkTime', 'Float', 's sinking before respawn or out'],
       ['RespawnBack', 'Float', 'cm back along the centre line'],
@@ -320,7 +323,7 @@ const handling = [['Default', {
   HazardRadius: RACER_RADIUS * CM,
   WeaponStun: T.stunTime,
   WeaponInvuln: T.invulnTime,
-  WeaponVelocityKeep: 0.3, // racer.js hitRacer: vel.multiplyScalar(0.3)
+  WeaponVelocityKeep: 0.5, // racer.js hitRacer: vel.multiplyScalar(0.5)
   WeaponHop: 5 * CM, // racer.js hitRacer: vy = 5
   ShoveRange: T.shoveRange * CM,
   ShoveForce: T.shoveForce * CM,
@@ -380,7 +383,7 @@ const weapons = [
     ...odds(1), ChipColor: color('#7ddc6a'), AIRule: 'a rival closer than 3.8 m' }],
   ['RoarWave', { DisplayName: 'Roar Wave', Kind: 'Area', Range: 14 * CM, CloseRange: 6 * CM, PushSpeed: 18 * CM, SpeedKeep: 0.6, Duration: 0.5, ...noProjectile,
     ...odds(2), ChipColor: color('#6ac7ff'), AIRule: 'a rival closer than 7 m, or 2+ rivals within 14 m' }],
-  ['SpeedMeteor', { DisplayName: 'Speed Meteor', Kind: 'Boost', Range: 0, CloseRange: 0, PushSpeed: 10 * CM, SpeedKeep: 1, Duration: 2.2, ...noProjectile,
+  ['SpeedMeteor', { DisplayName: 'Speed Meteor', Kind: 'Boost', Range: 0, CloseRange: 0, PushSpeed: 10 * CM, SpeedKeep: 1, Duration: 1.5, ...noProjectile,
     ...odds(3), ChipColor: color('#ff8a2a'), AIRule: 'held for 0.8 s and on the path' }],
 ];
 
@@ -409,8 +412,11 @@ const rules = [['Default', {
   CountdownTime: 3, // match.js startCountdown: timer = 3.999
   ScoresMinTime: 2.5, // match.js SCORES_MIN
   ScoresAutoTime: 7, // match.js SCORES_AUTO
-  OffscreenGrace: 0.15, // match.js OFFSCREEN_GRACE
-  OffscreenCheckAfter: 1.5, // match.js updateRace: raceTime > 1.5
+  OffscreenGrace: 0.6, // match.js OFFSCREEN_GRACE (after OffscreenEarlyUntil)
+  OffscreenGraceEarly: 1.5, // match.js: raceTime < 15 ? 1.5 : OFFSCREEN_GRACE
+  OffscreenEarlyUntil: 15, // match.js: raceTime < 15
+  OffscreenCheckAfter: 4, // match.js updateRace: raceTime <= 4 skips the check
+  WeaponsFrom: 6, // match.js: weapons fire only when raceTime > 6
   OnScreenRadius: 1.6 * CM, // match.js sphere radius 1.6, centre 1 m up
   SinkTime: T.sinkTime,
   RespawnBack: T.respawnBack * CM,
@@ -438,7 +444,7 @@ const rules = [['Default', {
   AIEdgeKeep: 2 * CM,
   AICatchUpMax: 0.15,
   AICatchUpFullGap: 20 * CM,
-  AIShoveDelay: 2.5,
+  AIShoveDelay: 6, // ai.js: no AI shove while raceTime < 6
   AIStuckTime: 1.2,
   AIReverseTime: 0.7,
   AIItemHoardTime: 8,

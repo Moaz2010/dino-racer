@@ -1,0 +1,5 @@
+# Git LFS for the Unreal project only (the web game's public/ assets stay in plain git)
+unreal/Dino_overdrive/**/*.uasset filter=lfs diff=lfs merge=lfs -text
+unreal/Dino_overdrive/**/*.umap   filter=lfs diff=lfs merge=lfs -text
+unreal/Dino_overdrive/**/*.fbx    filter=lfs diff=lfs merge=lfs -text
+unreal/Dino_overdrive/**/*.wav    filter=lfs diff=lfs merge=lfs -text

@@ -55,7 +55,7 @@ def check_settings():
     try:
         settings = unreal.get_default_object(unreal.GameMapsSettings)
         settings.set_editor_property("use_splitscreen", False)
-        settings.set_editor_property("skip_assigning_gamepad_to_player1", True)
+        settings.set_skip_assigning_gamepad_to_player1(True)  # not an editor property (checked on UE 5.9)
         unreal.log("[DinoRacer] set Use Splitscreen = off, Skip Assigning Gamepad to Player 1 = on (this session)")
     except Exception as err:  # fallback: tell the person what to click
         unreal.log_warning(f"[DinoRacer] could not set local multiplayer settings from Python ({err})")

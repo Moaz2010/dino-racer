@@ -680,9 +680,24 @@
         "s fully off screen before you are out"
       ],
       [
+        "OffscreenGraceEarly",
+        "Float",
+        "s off screen before you are out, early in the race"
+      ],
+      [
+        "OffscreenEarlyUntil",
+        "Float",
+        "s after GO that the early grace applies"
+      ],
+      [
         "OffscreenCheckAfter",
         "Float",
         "s after GO before the off-screen rule starts"
+      ],
+      [
+        "WeaponsFrom",
+        "Float",
+        "s after GO before anyone can fire a weapon"
       ],
       [
         "OnScreenRadius",

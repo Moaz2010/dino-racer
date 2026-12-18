@@ -1,5 +1,10 @@
 # Dino Racer: Unreal conversion kit
 
+> **Status 18 Dec:** steps 1 to 8 below are done and checked in Unreal 5.9. The project is in the repo at
+> `unreal/Dino_overdrive/` (open `Dino_overdrive.uproject`). Do not run steps 3 to 8 again in another copy: pull
+> the project instead. What was found and fixed on the first real run: `docs/handoff/2026-12-18-unreal-setup-moaz.md`.
+> Next: step 9 (Blueprints), split by owner as in that note.
+
 Everything the Unreal laptop needs to rebuild our web game (https://dino-racer-xi.vercel.app) in **Unreal Engine 5**
 as a **Blueprint project** (no C++), travelling through this repo. Decision and background:
 `docs/handoff/2026-12-17-decision-blueprint.md` and `docs/handoff/2026-12-17-web-to-unreal.md`.
