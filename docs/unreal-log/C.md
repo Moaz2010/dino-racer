@@ -41,6 +41,9 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
 - Small structs S_Controls, S_DeviceInput, S_Seat, S_Card live in `Gameplay/` (no shared-base change).
 - UI layout targets 1920x1080 (fixed-width cards and score rows); in a small or square PIE window the side
   edges clip. Add a ScaleBox at merge if we ship windowed.
+- Gameplay FX are mesh pulses (`FX/BP_FXPulse`: additive spheres, rings, cubes) and pawn components (Flame cone,
+  Spark sphere) instead of Niagara systems: Niagara graphs cannot be authored reliably from scripts here. Same
+  events, so a Niagara pass can replace `Pulse` calls later. Speed lines and an engine loop sound are left out.
 - Match state and build mode are Names (`Lobby`, `Build`, ...) instead of enums.
 - Stub course corners are the exact quarter arcs from the kit script; the stub hand only checks the web placement
   rule (no flood-fill lookahead): Adham's BP_TrackBuilder replaces it at merge.
@@ -57,6 +60,15 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
 - 2026-12-18 UI (WBP_GameUI) in PIE with K1 + K2 joined: lobby seats join / species / settings, build panel (cards,
   highlight, timer, builder colour), race HUD (round box, live board, player cards with item and shove state),
   scoreboard (animated bars, +points, out reasons). Screens: img/C-ui-build.png, img/C-ui-race.png, img/C-ui-scores.png.
+
+- 2026-12-18 sounds: 24 synth SoundWaves in `Gameplay/Audio` (offline port of the web `sound.js` recipes, our own,
+  no downloads), played by `RM.PlaySfx(Kind)` from every event / phase, M mutes. Checked with `au.DumpActiveSounds`
+  in PIE: SFX_egg_throw, SFX_roar, SFX_fall active at the right moments.
+- 2026-12-18 EggBomb and RoarWave seen in play (AI and debug keys): P3 egg hit P1 (`DINO EV: P1 Hit`).
+- 2026-12-18 full autopilot match with UI: P3 reached 10 in 4 rounds, slow motion (time dilation 0.35) on the
+  match-winning scores, back to 1.0 on the final screen, confetti + CHAMPION pop (img/C-ui-final.png).
+- 2026-12-18 hazard cursor (gb_ui_cursor, builder colour, red when the cell is not allowed) and boost flame / drift
+  sparks on the pawn (img/C-hazard-cursor.png, img/C-race-fx.png). No `Accessed None` in the whole session log.
 
 ## Notes
 - DSL sources for every Blueprint are kept in `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/` (local).
