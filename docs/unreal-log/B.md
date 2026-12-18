@@ -41,7 +41,11 @@ Overnight list (docs/agents/overnight-2026-12-19.md, B prompt):
   glowing rim) under every GetItemBoxSpots spot, a start arch 3.6 m ahead of the grid (theme stripes banner) and
   a finish arch on the finish line (checkered banner). All of it no collision and no shadow on the road, themed
   in ApplyTheme. Seamless joins: the road texture fix (item 5).
-- [ ] N3. Checkpoint gate art (World/Props/BP_CheckpointGate).
+- [x] N3. Checkpoint gate art: `World/Props/BP_CheckpointGate` (`img/B-7-checkpoint-gate.png`): basalt arch that
+  fits the 12 m road (pillars outside the rock lips), glowing runes, caps, a strip under the beam and a line across
+  the road, the index number twice on top of the beam (readable from the race camera). Idle: orange, slowly
+  breathing. SetPassed(true): green + a green shell burst that grows and fades in 0.7 s. SetIndex(Int) sets the
+  number. Tested in PIE (gate 1 passed, gate 2 idle). Request for C logged below.
 - [ ] N4. Lava and world: lava floor animation check, rock walls under the road, volcano backdrop, dusk lighting
   and fog in L_Race, embers.
 - [ ] N5. Hazard FX (Niagara): geyser warning and eruption, tar bubbles, boost glow, bumper pop.
@@ -87,6 +91,10 @@ Pass 3:
   the lip starts at 540 cm so it never sits on the drivable part.
 
 ## Requests for A/B/C
+- C (Moaz): `World/Props/BP_CheckpointGate` is ready for `MakeCheckpoints`: spawn it with the actor origin on the
+  road centre at road height (Z 0) and yaw = road direction (X = driving direction), call `SetIndex(N)` after
+  spawning and `SetPassed(true)` when the leader passes (`SetPassed(false)` resets it). Visual only: no collision,
+  no overlap events, so your pass check stays as it is.
 
 ## Notes
 - How Claude drives the editor here: the editor's built-in MCP server (it failed to start at launch because port
