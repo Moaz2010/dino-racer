@@ -3,7 +3,40 @@
 Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test bench: `Dinos/Maps/L_DinoShowroom`.
 
 ## Report (latest on top)
-(in progress)
+
+### 2026-12-19: A part done (final report)
+**Done and tested**
+* `Dinos/BPC_DinoVisual` implements `BPI_DinoVisual` (SetupDino, SetMotion, PlayAction, SetStatus, SetGhost, Bump);
+  compiles with 0 errors 0 warnings. Moaz ran it in a full autopilot match in `L_GameplayTest` (5 rounds, 0 errors).
+* 5 animation Blueprints `Dinos/Anim/ABP_<species>` (Idle, Run with play rate from speed, Glide, Stunned, Spin, Sink,
+  Out, Win; one-shots on `DefaultSlot`; lean, drift yaw, boost pitch and bump squash on the root bone), 35 montages.
+* Look: `Dinos/Materials/M_Dino` (vertex colours, player accent colour, dithered ghost with pulse, hit flash).
+  Dinos, weapons and item box were grey in Unreal; all now use it (img/A-showroom-row.png, img/A-items-37m.png).
+* Effects `Dinos/FX/`: dust, stun stars, bubbles, win sparkle, knockout pop (img/A-fx-*.png, img/A-ghost.png).
+* Pteranodon glide uses its glide clip (img/A-glide.png). Win pose on the new podium `Dinos/Props/BP_DinoStand`
+  (gold, silver, bronze steps from engine shapes, `Spot1..3` scene points, its own `PodiumCamera`)
+  (img/A-podium-win.png).
+* Showroom `Dinos/Maps/L_DinoShowroom`: 5 dinos, `BP_ShowroomDirector` runs a 20-step program by itself (idle, run,
+  turns, drift, boost, every action, hit, stun, spin, ghost, bump, sinking, out + knockout, glide, podium win), then
+  rotates species and seat colours and switches close / 37 m race camera every loop. Race camera check:
+  img/A-racecam-37m.png (display scale 1.7 needed to read from 37 m).
+* Performance: per dino 4 Niagara systems spawned once (inactive until their state) + 1 one-shot pop; CPU sprites,
+  10 to 28 particles per second each; no tick work beyond one interface message to the ABP per frame.
+
+**Not done or only partly tested**
+* The director's podium step (step 18, key U) compiles but has not run in PIE yet: `L_TestTrack` was open in the
+  editor at the end and I did not switch levels. The same moves (3 dinos onto Spot1..3, then win) were tested by
+  hand in PIE (img/A-podium-win.png).
+* Knockout pop, Out pose, spin, bump and hit flash were run in PIE with no errors, but no capture was saved for them.
+
+**Decisions** (details below): vertex-colour master material on my meshes; display scale 1.7 in SetupDino;
+per-species assets as Map defaults on the component; win and knockout latch until Normal; item MIs with light glow.
+
+**Requests**: see "Requests for A/B/C" (egg projectile scale for B / C).
+
+**How to see it**: open `Dinos/Maps/L_DinoShowroom`, Play. It runs by itself. Keys: 1-5 species, arrows run / turn,
+D drift, V boost, Q shove, E/R/T/Y attacks, H hit, K knockout, W win, U podium, S stun, P spin, L sinking, O out,
+F glide, N normal, G ghost, B bump, M auto on/off, C camera.
 
 ## Plan
 - [x] 1. `Dinos/Maps/L_DinoShowroom` + `Dinos/Stubs/BP_DinoTestPawn` (Root > Visual > DinoMesh tagged DinoMesh, + BPC_DinoVisual) + `Dinos/Stubs/BP_ShowroomDirector` (runs a 20-step program on all 5 dinos by itself; keys too). (tested: PIE, 0 runtime errors, `[A] showroom step:` lines in the log, captures)
@@ -11,8 +44,8 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 - [x] 3. `Dinos/BPC_DinoVisual` implements BPI_DinoVisual (SetupDino, SetMotion, PlayAction, SetStatus, SetGhost, Bump). (tested: all 5 species in the showroom, every action and status driven from Python in PIE; compile 0/0)
 - [x] 4. Looks: `Dinos/Materials/M_Dino` (vertex colour x Color, player accent, dithered ghost 0.65 + player-colour pulse, hit flash on hit / Spin / knockout). FX in `Dinos/FX/`: `NS_DinoDust` (grounded, faster than 900 cm/s), `NS_DinoStunStars` (Stunned, Spin), `NS_DinoBubbles` (Sinking), `NS_DinoWinSparkle` (win), `NS_DinoKnockoutPop` (one-shot on knockout). CPU sprites, 10 to 28 per second each, spawned once per dino and switched on by state. (tested: every system compiles with 0 errors 0 warnings; PIE captures `img/A-fx-*.png`, `img/A-ghost.png`)
 - [x] 5. Weapon and item models checked from 37 m: they were plain grey (same vertex colour problem). `Meshes/Items` now use `Dinos/Materials/MI_Item_Box` (yellow, light glow), `MI_Item_Egg` (speckled cream, faint glow), `MI_Item_Meteor` (dark rock, orange faces, faint glow). (tested: race-camera capture `img/A-items-37m.png`; box and meteor read well, egg reads but is small at native size)
-- [ ] 6. Pteranodon glide (clip exists, used), win pose, `Dinos/Props/BP_DinoStand`
-- [ ] 7. Showroom cycles everything by itself; race-camera captures; final report
+- [x] 6. Pteranodon glide (clip used in the Glide state), win pose, `Dinos/Props/BP_DinoStand` with Spot1..3 and PodiumCamera. (tested: PIE captures `img/A-glide.png`, `img/A-podium-win.png`)
+- [x] 7. Showroom cycles everything by itself (podium added as step 18, key U; director finds the stand itself); race-camera captures; final report. (tested: earlier 20-step PIE run with 0 runtime errors; podium step compiled, not yet run, see report)
 
 ## Decisions to confirm
 - **Dino colours were lost in Unreal**: the web models use vertex colours and the Interchange materials ignored them (all dinos were grey). New master `Dinos/Materials/M_Dino` (BaseColor = VertexColor x Color); the meshes in `Meshes/Dinos` now use `MI_Dino_Body` and `MI_Dino_Accent_<species>`. No mesh was moved or renamed.
@@ -26,5 +59,6 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 - C (Moaz): BP_DinoPawn needs a Scene `Visual` > Skeletal Mesh tagged `DinoMesh` (as in `Dinos/Stubs/BP_DinoTestPawn`), and the BPC_DinoVisual component; call `SetMotion` every frame. Leave the DinoMesh scale at 1 (see display scale above).
 
 ## Notes
+- 2026-12-19: while L_TestTrack was open in the editor, one of my scripts spawned a camera there by mistake; I deleted it at once and did not save the level (the file on disk is unchanged).
 - Editor scripts used to build assets are kept in the project's `Saved/AScripts/` (local).
 - PIE in the editor runs throttled when the editor window is in the background, so fps from these runs is not meaningful.

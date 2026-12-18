@@ -161,6 +161,9 @@ Blocked: none. Ask Moaz for new struct fields or Data Table rows (shared base li
   `glide`; accent material takes the player colour. `createDino(type, { color, name })` adds ring, name tag,
   `playAttack`, `setGhost`, `bump`, `setGlide` and an "OUT!" pop; old calls work unchanged (tested: 5 autopilot
   rounds, 0 errors). Egg, meteor, item box models. Checked from the 66 m race camera (`preview.html?view=top`).
+* Unreal (Sat 19): A: BPC_DinoVisual ready. `Dinos/BPC_DinoVisual` (BPI_DinoVisual), 5 animation Blueprints,
+  M_Dino (vertex colours, accent, ghost, flash), 5 effects, item models coloured, podium `Dinos/Props/BP_DinoStand`,
+  showroom `Dinos/Maps/L_DinoShowroom` that runs everything by itself. Report: `docs/unreal-log/A.md`.
 * Next: Moaz switches gameplay to the new calls (list in `src/dinos/README.md`); style pass with Adham's colours.
 * Blocked: none (waiting on Moaz only to see the new states in a real match).
 
