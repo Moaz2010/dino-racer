@@ -1,0 +1,59 @@
+# B Adham: Unreal log (track, world and graphics)
+
+Own project: `C:/Users/adham/DinoWork/Dino_overdrive` (UE 5.9). Test map: `World/Maps/L_WorldTest`. Race map:
+`World/Maps/L_Race`. Work only in `/Game/DinoRacer/World` and `/Game/DinoRacer/Meshes/Track`.
+
+## Report (latest on top)
+(in progress)
+
+## Plan
+Pass 1 (works, simple looks):
+- [x] 1. `World/BP_TrackBuilder` course (BPI_Track): ResetCourse, AddPiece, spawns, GetTrackInfo, PointAtProgress,
+  GetFinishProgress, GetItemBoxSpots, GetRacingLine, GetCellCount, GetCellCentre. (tested in PIE through editor
+  Python on the live actor, the `bp-trackbuilder.md` section 9 track: 21 cells, cells 12/14/16/17/20 exactly as
+  listed, length 23,904.8 cm (expected about 23,905), end (10800, -6600), spawns (0, -360/-120/120/360), all 15
+  item spots exact, then left + left: 25 cells, finish at (7, -3), CanPlace = only right and sRight. Top view
+  capture `img/B-1-course-top.png`: turn meshes join, checkered finish at the end.)
+- [x] 2. `World/Stubs/BP_TrackTester` + `World/Maps/L_WorldTest`: autopilot ball along the centre line weaving
+  +-3.8 m, calls GetTrackInfo (with the sample hint) and HazardsAt every frame, logs `[B]` lines, calls
+  OnRacerHit on every hit, and at the finish plays a build turn itself (DrawHand, ShowGhost, AddPiece,
+  ShowHazardCursor, PlaceHazard on a random free cell and lane). Keys too: G autopilot, H hand, 1/2 add piece,
+  P place hazard, W walls, T theme. (tested: 4 laps of PIE, 0 off-track samples, 0 progress errors over 1 m,
+  hands, ghosts, pieces and hazards placed, geyser Launch and tar Slow hits reported.)
+- [x] 3. Build phase: DrawHand (hand only offers pieces that keep the track open: port of the web isOpenAfter with
+  the flood fill and 2 pieces of lookahead; hazards fill the hand to 3 cards), ShowGhost (see-through real cell
+  meshes in the builder's colour, red slabs on cells that break the rule), GetHazardCells, ShowHazardCursor (the
+  hazard's real area at its lane + an arrow, red when not allowed), PlaceHazard. (tested by the bench above;
+  DrawHand takes about 0.15 s in Blueprint, once per build turn.) Looks of ghost and cursor get polished in pass 2.
+- [ ] 4. Hazards: `World/Hazards/BP_Hazard_Base` + tar, boostpad, log, bumper, geyser (BPI_Hazard GetHit from
+  DT_Hazards, OnRacerHit reactions), HazardsAt.
+Pass 2 (looks):
+- [ ] 5. Materials: M_Stone (normal map), M_Checker, M_Floor (lava HLSL port, per theme instances), boost pad
+  chevrons, tar gloss, geyser warning glow, rails and props materials.
+- [ ] 6. Real hazard models from engine shapes; start and finish gates; guard rails for SetWalls.
+- [ ] 7. Theme props (volcano, jungle, canyon, swamp), instanced, off the road.
+- [ ] 8. Niagara (`World/FX`): embers, geyser warning + eruption, tar bubbles, bumper flash, boost shimmer,
+  ambient per theme.
+- [ ] 9. Lighting and post per theme, `World/Maps/L_Race`, SetTheme.
+Pass 3:
+- [ ] 10. Performance check, captures of every theme from the race camera, final report.
+
+## Decisions to confirm
+- Order: built BP_TrackBuilder before the tester (the tester needs a course to talk to).
+- Centre line = 8 straight samples per cell (no spline component), like the web PER_CELL and Moaz's stub. On-track =
+  within OnTrackHalfWidth (528 cm) of the centre line, the web rule (no line trace), so the lava edge is exact.
+- Progress near the inside edge of a corner can differ from arc length by up to 0.75 m (the fold of an 8-segment
+  arc); lateral is exact. Fine for race order and the finish check.
+- GetFinishProgress = the start of the finish cell (the web round ends when a racer reaches the finish cell; the
+  whole cell is the checkered plate).
+- Hazard hit shapes are DT_Hazards SizeAlong / SizeAcross as half sizes + AddRacerRadius (as Moaz's stub reads them).
+  Push (Wall): box = shortest way out, circle = radial. Dir: Knock/Launch = away from the hazard, Boost = road forward.
+- DrawHand flood fill cap 200 cells (web 260) to keep the Blueprint loop count low; behaviour is the same on the
+  endless grid.
+
+## Requests for A/B/C
+
+## Notes
+- How Claude drives the editor here: the editor's built-in MCP server (it failed to start at launch because port
+  8000 was busy; started with the console command `ModelContextProtocol.StartServer 8000`), Blueprint graphs
+  written with the Blueprint DSL toolset, assets with editor Python.
