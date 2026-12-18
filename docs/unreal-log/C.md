@@ -3,6 +3,19 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: HUD v2 (task 1 of the C prompt)
+* Build phase: a banner at the top centre in the builder's colour: "P2 PLACE IT" / "P2 BUILDS" / "P4 BUILDS (AI)",
+  a key hint for that player's own keys ("Left / Right choose   [Q] play it", "... [Q] drop it"; AI shows
+  "Thinking...") and a rounded timer bar. Card hand at the bottom: bigger cards, transparent panel.
+* Race: each player card has a coloured place badge (1ST, 2ND, OUT, FALL, GHOST, DONE), "P1 RAPTOR", the item (yellow)
+  or "no item" plus AI, and a SHOVE ready line (green, or the cooldown in grey). Out players fade.
+* Round box, score board and results screen rounded with an orange outline; bigger titles. Centre messages pop in
+  (scale punch) when they change. Lobby: narrower seats so P4 fits, short key labels per seat, a join help line.
+* Only `Gameplay/UI/WBP_GameUI` changed. Full autopilot match: 0 errors, 0 warnings.
+  Shots (the backdrop is the local look test, not in the repo): img/C-hud2-lobby.jpg, img/C-hud2-build.jpg,
+  img/C-hud2-race.jpg, img/C-hud2-scores.jpg.
+* Next: task 2, the dynamic build camera.
+
 ### 2026-12-19: overnight plan, front-end contract, realistic look test (local)
 * Overnight tasks and the three prompts: `docs/agents/overnight-2026-12-19.md` (A: dino readability, sizes,
   front-end flow in the new `Frontend/` folder, podium scene, UI style kit; B: track fixes, kerbs, arches,
@@ -17,7 +30,7 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
   cursor) and pads map to players 1-4; not yet tested with a physical pad (task 6 of the C prompt).
 
 ## Next session (where to continue)
-Follow the C prompt in `docs/agents/overnight-2026-12-19.md`, task 1 (HUD redesign) first. Local notes and DSL
+Follow the C prompt in `docs/agents/overnight-2026-12-19.md`. Task 1 (HUD v2) is done; continue with task 2. Local notes and DSL
 sources: `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/CONTINUE.md`.
 
 ### 2026-12-19: A's HD dinos checked in a match, FX ring warning fixed
