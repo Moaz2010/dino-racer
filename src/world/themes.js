@@ -23,6 +23,7 @@ export const THEMES = {
     rim: { color: 0x9fc4ff, intensity: 0.9 },
     path: 0xfff0e0,
     wall: { color: 0x2a1e1a, glow: 0xff6a1a, glowPower: 2.2 },
+    rail: { color: 0x2b201c, stripe: [2.6, 0.95, 0.22], band: 0x1a120f, post: [3.0, 1.2, 0.3] }, // basalt kerb, lava seam
     ambient: { color: [2.6, 1.0, 0.2], rate: 26, rise: 1.6, size: 0.35, glow: true },
     splash: { color: [3.2, 1.2, 0.25], smoke: [0.12, 0.08, 0.08], ring: 0xff7a20 },
     fallWord: 'SIZZLE!',
@@ -43,6 +44,7 @@ export const THEMES = {
     rim: { color: 0xfff3c0, intensity: 0.45 },
     path: 0xc8d6b0,
     wall: { color: 0x2c3a24, glow: 0x1a8070, glowPower: 0.7 },
+    rail: { color: 0x6b4a2c, stripe: [0.95, 0.85, 0.55], band: 0x3c6a2a, post: [0.5, 1.6, 0.9] }, // timber logs, moss band
     ambient: { color: [1.6, 1.9, 1.2], rate: 8, rise: 0.5, size: 0.28, glow: true },
     splash: { color: [1.6, 2.4, 2.4], smoke: [0.75, 0.9, 0.9], ring: 0xbff6ff },
     fallWord: 'SPLASH!',
@@ -63,6 +65,7 @@ export const THEMES = {
     rim: { color: 0x9fb8ff, intensity: 0.6 },
     path: 0xf0b08a,
     wall: { color: 0x7a3e24, glow: 0x000000, glowPower: 0 },
+    rail: { color: 0xc27a4c, stripe: [0.95, 0.93, 0.88], band: 0xa83a26, post: [1.6, 1.25, 0.8] }, // sandstone, red and white kerb
     ambient: { color: [0.9, 0.7, 0.5], rate: 10, rise: 0.25, size: 0.6, glow: false },
     splash: { color: [0.9, 0.62, 0.36], smoke: [0.62, 0.45, 0.3], ring: 0xffd9a0 },
     fallWord: 'GULP!',
@@ -83,6 +86,7 @@ export const THEMES = {
     rim: { color: 0xc0a0ff, intensity: 0.8 },
     path: 0xb89878,
     wall: { color: 0x1e1a14, glow: 0x4ab82a, glowPower: 0.5 },
+    rail: { color: 0x3a2e22, stripe: [0.7, 2.0, 0.35], band: 0x16120d, post: [0.8, 2.2, 0.4] }, // rotten planks, swamp-light seam
     ambient: { color: [0.7, 1.8, 0.35], rate: 14, rise: 0.7, size: 0.32, glow: true },
     splash: { color: [0.9, 2.2, 0.3], smoke: [0.05, 0.05, 0.06], ring: 0x9aff6a },
     fallWord: 'GLOOP!',
@@ -92,7 +96,7 @@ export const THEMES = {
   },
 };
 
-/** Order used when the world rotates every round. */
+/** Order of the worlds in the lobby picker (a match stays in one world; 'random' picks one at the start). */
 export const THEME_ORDER = ['volcano', 'jungle', 'canyon', 'swamp'];
 
 export function getTheme(id) {

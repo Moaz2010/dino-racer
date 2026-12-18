@@ -322,8 +322,9 @@ function makeBoostMaterial() {
       uniform float uTime;
       varying vec2 vUv;
       void main() {
-        // Chevrons: lines of constant (v - |u - 0.5|) make arrows pointing forward (+v); they scroll with time.
-        float c = fract((vUv.y - abs(vUv.x - 0.5) * 0.9) * 3.0 - uTime * 2.2);
+        // Chevrons: lines of constant (v + |u - 0.5|) make arrows whose tip points forward (+v); they scroll forward
+        // with time. (Was v - |u|: the tips pointed back up the track, play-test Fri 18.)
+        float c = fract((vUv.y + abs(vUv.x - 0.5) * 0.9) * 3.0 - uTime * 2.2);
         float arrow = smoothstep(0.0, 0.06, c) * (1.0 - smoothstep(0.3, 0.36, c));
         vec3 base = vec3(0.16, 0.07, 0.03);                // dark scorched stone
         vec3 hot = vec3(1.0, 0.55, 0.12);                  // orange glow

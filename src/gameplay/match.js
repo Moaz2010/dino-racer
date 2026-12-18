@@ -138,16 +138,33 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   window.addEventListener('wheel', (e) => {
     if (state === 'build') buildZoom = THREE.MathUtils.clamp(buildZoom * (1 + Math.sign(e.deltaY) * 0.08), 0.5, 1.35);
   }, { passive: true });
+  // Mouse in the build phase: point at the course to aim the hazard cursor, click to drop it.
+  const mouse = { ndc: new THREE.Vector2(), moved: false, click: false };
+  const ray = new THREE.Raycaster();
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hit = new THREE.Vector3();
+  window.addEventListener('pointermove', (e) => {
+    mouse.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    mouse.moved = true;
+  });
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target instanceof HTMLCanvasElement && e.button === 0) mouse.click = true;
+  });
   let ending = -1; // seconds left of the end-of-round beat (-1 = racing)
   let realDt = 0;
   let timeScale = 1; // < 1 for a short slow motion when someone crosses the finish
   let tickAt = 0;
   const rules = createRoundRules(data);
   const events = [];
-  // theme: 'rotate' (a new world every round, in THEME_ORDER) or one theme id from world/themes.js.
-  const settings = { autopilot: false, itemsOn: true, theme: 'rotate' };
-  const urlWorld = new URLSearchParams(location.search).get('world'); // ?world=jungle starts in one world (demos)
-  if (THEMES[urlWorld]) settings.theme = urlWorld;
+  // theme: one world id from world/themes.js, or 'random' (one world rolled when the match starts). The whole
+  // match stays in that world (play-test, Fri 18: the per-round rotation felt like a different game every round).
+  // walls: guard rails along both edges (dinos bounce off) or open edges over the lava (the original rules).
+  const settings = { autopilot: false, itemsOn: true, theme: 'volcano', walls: false };
+  const url = new URLSearchParams(location.search);
+  const urlWorld = url.get('world'); // ?world=jungle starts in one world (demos)
+  if (THEMES[urlWorld] || urlWorld === 'random') settings.theme = urlWorld;
+  if (url.has('walls')) settings.walls = url.get('walls') !== '0';
+  let matchTheme = THEMES[settings.theme] ? settings.theme : THEME_ORDER[0];
   // Counters for testing and tuning (see the Tuning panel and window.__game in dev).
   const stats = { hazards: {}, weapons: {}, shoves: 0, falls: 0, outs: 0, rounds: 0, log: [] };
 
@@ -167,7 +184,8 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   const hud = createHud({
     start: () => startMatch(),
     items: () => toggleItems(),
-    theme: () => cycleTheme(),
+    theme: (id) => pickTheme(id),
+    walls: () => toggleWalls(),
     card: (i) => (clickedCard = i), // mouse: click a build card to play it
     resume: () => setPaused(false),
     lobby: () => toLobby(),
@@ -312,13 +330,11 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
         species: SPECIES[s.species].name,
         twist: SPECIES[s.species].twist,
       })),
-      settings.itemsOn,
-      themeLabel(),
+      { itemsOn: settings.itemsOn, walls: settings.walls, theme: settings.theme, shown: matchTheme },
     );
   }
 
-  // ---- Worlds (themes): rotate every round, or one fixed world picked in the lobby (G).
-  const themeFor = (r) => (settings.theme === 'rotate' ? THEME_ORDER[(r - 1) % THEME_ORDER.length] : settings.theme);
+  // ---- Worlds (themes): one world for the whole match, picked in the lobby (G or a click), or Random.
   function applyTheme(id) {
     const t = getTheme(id);
     course.setTheme(t.id);
@@ -326,14 +342,23 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     fx.setTheme(t);
     sound.setTheme?.(t);
   }
-  function cycleTheme() {
-    const opts = ['rotate', ...THEME_ORDER];
-    settings.theme = opts[(opts.indexOf(settings.theme) + 1) % opts.length];
-    applyTheme(themeFor(1));
+  /** Lobby: pick a world by id, or step to the next one (G). The lobby shows it at once behind the dinos. */
+  function pickTheme(id = null) {
+    const opts = [...THEME_ORDER, 'random'];
+    settings.theme = id && opts.includes(id) ? id : opts[(opts.indexOf(settings.theme) + 1) % opts.length];
+    if (settings.theme !== 'random') matchTheme = settings.theme;
+    applyTheme(matchTheme);
     sound.play('menu');
     renderLobby();
   }
-  const themeLabel = () => (settings.theme === 'rotate' ? 'rotate' : THEMES[settings.theme].name);
+
+  /** Lobby: guard rails on or off (R or a click). */
+  function toggleWalls() {
+    settings.walls = !settings.walls;
+    course.setWalls(settings.walls);
+    sound.play('menu');
+    renderLobby();
+  }
 
   function toggleItems() {
     settings.itemsOn = !settings.itemsOn;
@@ -371,16 +396,19 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       }
     }
     if (keyPressed('KeyT')) toggleItems();
-    if (keyPressed('KeyG')) cycleTheme();
+    if (keyPressed('KeyG')) pickTheme();
+    if (keyPressed('KeyR')) toggleWalls();
     if (keyPressed('Enter') || keyPressed('NumpadEnter') || keyPressed('Space')) startMatch();
   }
 
   function toLobby() {
+    podium.visible = false;
     paused = false;
     state = 'lobby';
     sound.setMusic('menu');
     for (const r of racers) r.dino.root.visible = false;
     hud.showBuildPanel(false);
+    hud.wipe();
     hud.showScreen('lobby');
     renderLobby();
   }
@@ -410,6 +438,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   }
 
   function startMatch() {
+    podium.visible = false;
     clearLobbyDinos();
     sound.unlock();
     sound.play('menu');
@@ -417,7 +446,11 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     createRacers();
     round = 1;
     matchWinner = null;
+    // Random rolls ONE world for the whole match.
+    if (settings.theme === 'random') matchTheme = THEME_ORDER[Math.floor(Math.random() * THEME_ORDER.length)];
+    course.setWalls(settings.walls);
     build.newMatch();
+    applyTheme(matchTheme);
     items.setEnabled(settings.itemsOn);
     startBuild();
   }
@@ -427,7 +460,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   }
 
   function startBuild() {
-    applyTheme(themeFor(round));
+    hud.wipe();
     sound.setMusic('build');
     items.setVisible(false);
     state = 'build';
@@ -439,7 +472,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     const low = Math.min(...racers.map((r) => r.score));
     build.state.standings = (r) => ({ leading: r.score === top && top > low, trailing: r.score === low && top > low });
     build.start(round, racers, settings.autopilot);
-    hud.message(`ROUND ${round}: ${course.theme.name.toUpperCase()}`, 1.8);
+    hud.roundTitle(round, course.theme.name, settings.walls ? 'Walls on' : 'Open edges');
   }
 
   // The build view is high above the course: no fog up there, and the floor dims so the path stands out.
@@ -455,6 +488,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
   }
 
   function startCountdown() {
+    hud.wipe();
     setBuildLook(false);
     hud.clearMessages();
     hud.showBuildPanel(false);
@@ -579,6 +613,14 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
           if (r.isHuman) sound.play('respawn');
         } else knockOut(r, 'fell behind');
       }
+      if (e.type === 'wall') {
+        // Bounced off a guard rail: sparks in the rail's kerb colour, a thud for players.
+        fx.sparks(e.at, course.theme.splash.ring, Math.min(18, 4 + Math.round(e.speed)), 7);
+        if (r.isHuman) {
+          sound.play('bump', 0.06);
+          if (e.speed > 12) leaderCam.shake(0.18);
+        }
+      }
       if (e.type === 'stunt' && r.isHuman) sound.play('stunt');
       if (e.type === 'boost' && r.isHuman) sound.play('drift_boost');
       if (e.type === 'land' && r.isHuman) sound.play('land', 0.08);
@@ -652,8 +694,30 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     endControlsFrame();
   }
 
-  // Final: the camera circles the champion while confetti keeps coming.
+  // Final: the champion stands in a golden light pillar on a glowing ring; the camera swings slowly around it
+  // while confetti keeps coming. Wide screens: the champion on the right, the results card on the left.
+  // Narrow screens: the champion in the top half, the card below.
   let finalTime = 0;
+  const podium = new THREE.Group();
+  {
+    const gold = new THREE.Color(2.4, 1.7, 0.6); // above 1: blooms
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 3.4, 40, 32, 1, true),
+      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    );
+    beam.position.y = 20;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.7, 3.3, 48),
+      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.15;
+    podium.add(beam, ring);
+    podium.userData.ring = ring;
+    podium.visible = false;
+    scene.add(podium);
+  }
+  const camRight = new THREE.Vector3();
   function updateFinal(dt) {
     if (!matchWinner) return;
     finalTime += dt;
@@ -661,15 +725,24 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     w.dino.root.visible = true;
     w.dino.setAnimation('win');
     w.dino.update(dt);
-    const a = finalTime * 0.35;
+    podium.visible = true;
+    podium.position.copy(w.position);
+    podium.userData.ring.scale.setScalar(1 + 0.06 * Math.sin(finalTime * 4));
+    // A short push-in at the start (the reveal), then a slow orbit.
+    const a = 0.6 + finalTime * 0.22;
+    const dist = THREE.MathUtils.lerp(26, 13, 1 - Math.exp(-finalTime * 1.6));
     camera.far = 900;
-    camera.position.set(w.position.x + Math.sin(a) * 22, 8, w.position.z + Math.cos(a) * 22);
-    lobbyLook.copy(w.position).setY(w.position.y - 5.5); // the champion stands in the top third, above the card
+    camera.position.set(w.position.x + Math.sin(a) * dist, w.position.y + 4.2, w.position.z + Math.cos(a) * dist);
+    const wide = camera.aspect > 1.2;
+    camRight.set(Math.cos(a), 0, -Math.sin(a)); // the camera's right on the ground
+    lobbyLook.copy(w.position).setY(w.position.y + (wide ? 2 : -1.5));
+    if (wide) lobbyLook.addScaledVector(camRight, -dist * 0.3); // aim left of the champion: it stands on the right
     camera.lookAt(lobbyLook);
     camera.fov = 40;
     camera.updateProjectionMatrix();
     if (Math.floor(finalTime / 0.9) !== Math.floor((finalTime - dt) / 0.9)) {
       fx.confetti(w.position, [w.color, '#ffd23f', '#ffffff', '#ff7a2a'], 70, 0.3);
+      fx.shockwave(w.position, '#ffd23f', 7, 0.6);
     }
   }
 
@@ -680,6 +753,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     return `${alive} of ${racers.length} still in &middot; ${Math.round(course.length)} m`;
   }
 
+  let deniedBefore = false;
   function updateBuild(dt) {
     const b = build.state;
     const human = b.builder?.isHuman && !settings.autopilot;
@@ -693,6 +767,23 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
       input.confirm = true;
     }
     clickedCard = -1;
+    // Mouse aims the hazard cursor: the cell and lane under the pointer (a forbidden cell shows why in red).
+    if (human && b.mode === 'place') {
+      if (mouse.moved) {
+        ray.setFromCamera(mouse.ndc, camera);
+        if (ray.ray.intersectPlane(ground, hit)) {
+          const near = course.nearest(hit);
+          const s = course.samples[near.index];
+          if (near.distance < course.width / 2 + 3 && s) {
+            const lateral = (hit.x - s.pos.x) * s.side.x + (hit.z - s.pos.z) * s.side.z;
+            build.pointAt(s.cell, Math.round(lateral / build.laneWidth()) + 1);
+          }
+        }
+      }
+      if (mouse.click) input.confirm = true;
+    }
+    mouse.moved = false;
+    mouse.click = false;
     const held = human ? readDevice(dev) : { steer: 0, throttle: 0 };
     const before = b.turn;
     build.update(dt, input, held, settings.autopilot);
@@ -718,7 +809,9 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     }
     hud.renderBuild(b, b.builder?.color || '#fff', human);
     const card = b.hand[b.highlight];
-    hud.cursor(b.mode === 'place' ? build.cursorPoint() : null, card?.name || '', build.validCell(b.cursor.cell), b.builder?.color, camera);
+    hud.cursor(b.mode === 'place' ? build.cursorPoint() : null, card?.name || '', build.validCell(b.cursor.cell), b.builder?.color, camera, build.whyNot(b.cursor.cell), b.denied > 0);
+    if (b.denied > 0 && !deniedBefore) sound.play('deny', 0.14); // a refused drop: a low buzz, the label says why
+    deniedBefore = b.denied > 0;
     // Build camera: straight down over the whole course, the ghost piece and the hazard cursor included.
     // First a look at the whole course, then the camera settles on its end, where the next piece goes.
     // The first frame snaps straight to the overhead view: easing up from the low race camera swung the view through
@@ -823,6 +916,20 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     items.update(dt, time, racers, (r) => rules.position(r, racers));
     handleEvents();
 
+    // Wrong way: a player driving back up the course for a moment gets a warning with the real direction.
+    if (racing) {
+      for (const h of humans) {
+        if (h.out || h.sink > 0 || h.finished) continue;
+        const t = data.centre.at(h.trackIndex).tangent;
+        const back = h.vel.x * t.x + h.vel.z * t.z < -4;
+        h.wrongWay = back ? (h.wrongWay || 0) + dt : 0;
+        if (h.wrongWay > 0.8) {
+          h.wrongWay = -1.5; // then quiet for a moment
+          hud.wrongWay(h);
+        }
+      }
+    }
+
     leaderCam.update(dt);
     // Gamepad right stick orbits the player camera; C or a pad's Back button switches views.
     if (camMode === 'orbit') for (const h of humans) if (h.device?.startsWith('pad')) orbitCam.stick(...padStick(h.device), dt);
@@ -880,6 +987,7 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
         const order = racers.slice().sort((a, b) => b.score - a.score);
         for (const r of racers) r.round.points = 0;
         hud.renderFinal(matchWinner, order);
+        hud.wipe();
         sound.setMusic('final');
         finalTime = 0;
         sound.play('win', 0.14);
@@ -891,7 +999,8 @@ export function createMatch({ scene, camera, course, gui, post = null, lighting 
     }
   }
 
-  applyTheme(themeFor(1));
+  course.setWalls(settings.walls);
+  applyTheme(matchTheme);
   toLobby();
 
   return {

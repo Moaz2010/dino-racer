@@ -85,6 +85,31 @@ Open for Moaz / the team: OK the game.iqraxis.com move from Vercel project amber
 IDs; confirm the contribution split; teammates should push at least one commit under their own GitHub accounts (git
 history shows only Moaz2010 and Claude as authors); record the final demo video with sound (plan in docs/submission).
 
+## Demo fixes from Moaz's play (Sat 19, Claude for Moaz) - LIVE CHECKPOINT
+Moaz's list after playing the live build. A fresh agent continues from here (tick as done):
+1. [x] "Some cards can't be put": the track spiralled into a pocket, then no road piece fitted and hands came
+   with 1 card (reproduced: 282 of 2400 simulated turns had no road piece). Fix (world/course.js): drawHand only
+   offers pieces that keep the track open (flood fill of free cells + 2 pieces of lookahead, `isOpenAfter`), the
+   start track uses the same rule, the hand is always 3 playable cards (extra hazards fill it). After: 0 empty
+   hands in 2400 turns, worst drawHand 25 ms. Hazard cursor (gameplay/build.js): starts on a free cell, arrows
+   skip forbidden cells, mouse aims it (point at the course, click drops), a refused drop says why ("start zone
+   stays clear", "a hazard is already here", "not on the finish line") with a buzz and a shake. Tool:
+   `tools/build-test.cjs` (P1 plays build turns with real keys and clicks, checks every hand).
+2. [x] Arrows pointed backwards: the chevron shaders used (v - |u|) so the tips pointed up the track. Fixed in
+   the build ghost (build.js), boost pad (world/hazards.js) and the old obstacles.js pad. New: a WRONG WAY warning
+   for players driving back up the course. Start gate, start line and the dino ring notches checked: correct.
+3. [x] Walls On/Off lobby option (R or click): guard rails along both edges (world/course.js buildRails: a low
+   wall, a kerb-striped top in the theme colours, posts with glowing caps, end walls), dinos bounce off them
+   (gameplay/racer.js bounceOffWalls, exact closest point from course.closestOnCentre), sparks and a thud.
+   Off = open edges over the lava (as before). URL: ?walls=1.
+4. [x] One world per match: lobby world picker (Volcano, Jungle, Canyon, Tar Swamp, Random); Random rolls once at
+   the match start; no per-round rotation. URL: ?world=jungle or ?world=random.
+5. [~] Finish and polish: lobby options card, ROUND n title card (world and walls rule), soft fade between
+   phases, final screen with the champion in a golden light pillar (card on the left), floor big enough for the
+   whole-course overview, ?test exposes window.__game without debug panels. Still to do: full matches in every
+   world with walls on and off, phone shots, independent designer score, build, commit, push, deploy, submission
+   screenshots.
+
 ### Course requirements map (for the report and the demo)
 | Requirement | Where |
 |---|---|

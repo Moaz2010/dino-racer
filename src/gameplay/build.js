@@ -86,7 +86,8 @@ export function createBuild({ scene, course, data }) {
       void main() {
         vec3 stone = texture2D(uMap, vec2(1.0 - vUv.x, vUv.y / uWidth)).rgb;
         float edge = smoothstep(0.07, 0.0, vUv.x) + smoothstep(0.93, 1.0, vUv.x);
-        float chev = fract((vUv.y * 0.12 - abs(vUv.x - 0.5) * 0.9) - uTime * 0.9);
+        // Tip at the largest distance along the piece = pointing the driving way (was minus: pointing back).
+        float chev = fract((vUv.y * 0.12 + abs(vUv.x - 0.5) * 0.9) - uTime * 0.9);
         float arrow = smoothstep(0.0, 0.06, chev) * (1.0 - smoothstep(0.22, 0.3, chev));
         float pulse = 0.75 + 0.25 * sin(uTime * 6.0);
         vec3 col = mix(stone, uColor, 0.45) * 0.9 + uColor * (arrow * 0.6 + edge * 2.6 * pulse) + uFlash * 3.0;
@@ -219,6 +220,24 @@ export function createBuild({ scene, course, data }) {
     const c = course.cells[ci];
     return !!c && ci >= SAFE_CELLS && !c.finish && !c.hazard;
   }
+  /** Why a hazard cannot go on cell ci (shown under the cursor), or '' when it can. */
+  function whyNot(ci) {
+    const c = course.cells[ci];
+    if (!c) return 'off the course';
+    if (ci < SAFE_CELLS) return 'start zone stays clear';
+    if (c.finish) return 'not on the finish line';
+    if (c.hazard) return 'a hazard is already here';
+    return '';
+  }
+  /** The valid cell nearest to ci (ties go towards the end of the course), or -1. */
+  function nearestValid(ci) {
+    const n = course.cells.length;
+    for (let d = 0; d < n; d++) {
+      if (validCell(ci + d)) return ci + d;
+      if (validCell(ci - d)) return ci - d;
+    }
+    return -1;
+  }
   function randomValidCell() {
     const n = course.cells.length;
     for (let k = 0; k < 100; k++) {
@@ -238,8 +257,12 @@ export function createBuild({ scene, course, data }) {
   // ---- Turn flow
   function startTurn() {
     state.builder = state.order[state.turn];
+    // Every card in the hand can be played: road pieces that fit (and keep the track open), hazards that have a
+    // free cell. drawHand fills the hand with extra hazards when fewer pieces fit.
     const hand = drawHand(course);
-    state.hand = [...hand.pieces.map(cardForPiece), cardForHazard(hand.hazard)];
+    state.hand = [...hand.pieces.map(cardForPiece), ...hand.hazards.map(cardForHazard)];
+    state.denied = 0;
+    if (!state.hand.length) return nextTurn(); // nothing at all can be played (never seen in 2400 test turns)
     state.highlight = 0;
     state.mode = 'cards';
     state.timer = BUILD_TIME;
@@ -269,7 +292,8 @@ export function createBuild({ scene, course, data }) {
     state.timer = PLACE_TIME;
     state.think = 0.7 + Math.random() * 0.5;
     const human = state.builder.isHuman && !state.auto;
-    state.cursor.cell = human ? Math.max(SAFE_CELLS, course.cells.length - 3) : spot;
+    // A human's cursor starts on a free cell near the end of the course (never on a red, forbidden cell).
+    state.cursor.cell = human ? nearestValid(course.cells.length - 3) : spot;
     state.cursor.lane = human ? 1 : Math.floor(Math.random() * 3);
     preview();
   }
@@ -300,20 +324,30 @@ export function createBuild({ scene, course, data }) {
     startTurn();
   }
 
+  // Arrow keys jump over cells that cannot take a hazard (start zone, finish, taken), so the cursor always sits
+  // on a free cell; at the last free cell it stays put.
   function moveCursor(step) {
     const n = course.cells.length;
-    let ci = state.cursor.cell;
-    for (let k = 0; k < n; k++) {
-      ci = THREE.MathUtils.clamp(ci + step, SAFE_CELLS, n - 2);
-      if (validCell(ci) || ci === SAFE_CELLS || ci === n - 2) break;
+    for (let ci = state.cursor.cell + step; ci >= 0 && ci < n; ci += step) {
+      if (validCell(ci)) {
+        state.cursor.cell = ci;
+        return;
+      }
     }
-    state.cursor.cell = ci;
   }
 
   return {
     state,
     refresh,
     validCell,
+    whyNot,
+    /** Mouse: point the hazard cursor at a cell and lane (cell may be forbidden: the label then says why). */
+    pointAt(cell, lane) {
+      if (state.mode !== 'place' || cell < 0 || cell >= course.cells.length) return;
+      state.cursor.cell = cell;
+      state.cursor.lane = THREE.MathUtils.clamp(lane, 0, 2);
+    },
+    laneWidth: () => LANES[2] * LANE_M,
     /** Place a hazard card directly (tests and tools): id from picks.js HAZARDS, cell index, lane 0..2. */
     place(id, cell, lane = 1) {
       if (!validCell(cell)) return false;
@@ -373,11 +407,16 @@ export function createBuild({ scene, course, data }) {
         }
         if (input.up) state.cursor.lane = Math.max(0, state.cursor.lane - 1);
         if (input.down) state.cursor.lane = Math.min(2, state.cursor.lane + 1);
-        if (input.confirm || state.timer <= 0) placeHazard();
+        // Drop it: only on a free cell. On a forbidden cell (pointed at with the mouse) the label says why.
+        if (input.confirm) {
+          if (validCell(state.cursor.cell)) placeHazard();
+          else state.denied = 0.7;
+        } else if (state.timer <= 0) placeHazard(); // time is up: a free cell is used
       } else {
         state.think -= dt;
         if (state.think <= 0) placeHazard();
       }
+      state.denied = Math.max(0, (state.denied || 0) - dt);
       if (state.mode !== 'place') return;
       const s = cellSample(state.cursor.cell);
       marker.position.copy(s.pos).addScaledVector(s.side, LANES[state.cursor.lane] * (course.width / 2 - 2.2));

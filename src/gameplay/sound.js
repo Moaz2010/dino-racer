@@ -85,6 +85,10 @@ export function createSound(camera) {
   const SYNTH = {
     menu: (v) => tone(880, 0.07, { type: 'triangle', vol: v * 1.2 }),
     tick: (v) => tone(1320, 0.05, { type: 'square', vol: v * 0.5, lp: 3000 }),
+    deny: (v) => {
+      tone(150, 0.16, { type: 'square', vol: v * 0.9, lp: 900 }); // a short low buzz: not here
+      tone(140, 0.16, { type: 'square', vol: v * 0.9, lp: 900, delay: 0.1 });
+    },
     countdown: (v) => {
       tone(392, 0.32, { type: 'square', vol: v * 1.1, lp: 2400 });
       tone(784, 0.2, { type: 'triangle', vol: v * 0.8 });

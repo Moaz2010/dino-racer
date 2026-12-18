@@ -486,8 +486,9 @@ function makeBoostMaterial() {
       uniform float uTime;
       varying vec2 vUv;
       void main() {
-        // Chevrons: lines of constant (v - |u - 0.5|) form arrows pointing forward (+v).
-        float c = fract((vUv.y - abs(vUv.x - 0.5) * 0.9) * 3.0 - uTime * 1.8);
+        // Chevrons: lines of constant (v + |u - 0.5|) form arrows whose tip points forward (+v). (Was v - |u|: the
+        // arrows pointed backwards, play-test Fri 18.)
+        float c = fract((vUv.y + abs(vUv.x - 0.5) * 0.9) * 3.0 - uTime * 1.8);
         float arrow = smoothstep(0.0, 0.08, c) * (1.0 - smoothstep(0.35, 0.43, c));
         float edge = step(0.06, vUv.x) * step(vUv.x, 0.94) * step(0.04, vUv.y) * step(vUv.y, 0.96);
         vec3 base = vec3(0.05, 0.25, 0.35);

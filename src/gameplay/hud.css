@@ -1011,3 +1011,298 @@ kbd {
 }
 @keyframes g-chipin { from { opacity: 0; transform: translate(-50%, -6px); } }
 .g-cardp { cursor: pointer; }
+
+/* ---- Lobby match options (Sat 19): one world for the match, walls, weapons. A card at the top right on
+   desktop, in the flow above the seats on a phone. */
+.g-options {
+  position: absolute;
+  top: clamp(16px, 3vw, 40px);
+  right: clamp(16px, 3vw, 40px);
+  width: min(400px, calc(100vw - 32px));
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  border-radius: 18px;
+  background: var(--g-panel);
+  border: 1px solid var(--g-line);
+  box-shadow: var(--g-drop);
+}
+.g-opt {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 4px 12px;
+}
+.g-opt-world {
+  grid-template-columns: 1fr;
+}
+.g-optlabel {
+  font: 15px/1 var(--g-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--g-ember);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.g-optlabel kbd {
+  font-size: 10px;
+}
+.g-optnote {
+  grid-column: 2;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--g-bone-dim);
+}
+.g-worlds {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.g-world {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  padding: 6px 2px 7px;
+  border-radius: 12px;
+  background: rgba(246, 234, 210, 0.06);
+  color: var(--g-bone-dim);
+  font: 800 11px/1.15 var(--g-body);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.15s var(--g-ease), background 0.15s, color 0.15s;
+}
+.g-world:hover {
+  transform: translateY(-2px);
+  color: var(--g-bone);
+}
+.g-wsw {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--s);
+  box-shadow: inset 0 0 0 3px var(--b), 0 3px 0 rgba(0, 0, 0, 0.5);
+  display: grid;
+  place-items: center;
+  font: 24px/1 var(--g-display);
+  color: var(--g-bone);
+}
+.g-world.rnd .g-wsw {
+  background: conic-gradient(#ff7a1a 0 25%, #2fb6a8 0 50%, #d8834e 0 75%, #6aa83a 0);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+.g-world.on {
+  background: rgba(255, 194, 90, 0.16);
+  color: var(--g-bone);
+}
+.g-world.on .g-wsw {
+  box-shadow: inset 0 0 0 3px var(--b, #f6ead2), 0 0 0 3px var(--g-ember), 0 0 22px rgba(255, 194, 90, 0.45);
+}
+.g-seg {
+  pointer-events: auto;
+  cursor: pointer;
+  justify-self: start;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 1px var(--g-line);
+}
+.g-seg span {
+  font: 17px/1 var(--g-display);
+  padding: 7px 16px 8px;
+  border-radius: 9px;
+  color: var(--g-bone-dim);
+  transition: background 0.18s var(--g-ease), color 0.18s;
+}
+.g-seg:not(.off) span:first-child,
+.g-seg.off span:last-child {
+  background: var(--g-bone);
+  color: var(--g-basalt);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.g-seg:hover span {
+  color: var(--g-bone);
+}
+.g-seg:not(.off):hover span:first-child,
+.g-seg.off:hover span:last-child {
+  color: var(--g-basalt);
+}
+
+/* Round title card at the start of each build phase */
+.g-roundtitle {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+.g-roundtitle.show {
+  animation: g-rt 2.3s var(--g-ease) both;
+}
+.g-rt-kicker {
+  font: 900 13px/1 var(--g-body);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--g-ember);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(14, 7, 5, 0.7);
+}
+.g-rt-big {
+  font: clamp(64px, 11vw, 132px) / 0.95 var(--g-display);
+  text-transform: uppercase;
+  color: var(--g-bone);
+  -webkit-text-stroke: 6px #1a110e;
+  paint-order: stroke fill;
+  text-shadow: 0 8px 0 rgba(0, 0, 0, 0.45), 0 0 50px rgba(255, 122, 26, 0.35);
+  margin: 6px 0 2px;
+}
+.g-rt-sub {
+  font: 800 15px/1.2 var(--g-body);
+  color: var(--g-bone);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+@keyframes g-rt {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.35);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -62%) scale(0.96);
+  }
+}
+
+/* Wrong way warning */
+.g-wrongway {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  padding: 10px 20px 12px;
+  border-radius: 14px;
+  background: #ff3b2f;
+  color: #fff;
+  font: 28px/1 var(--g-display);
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 5px 0 #7a1208, 0 0 0 3px var(--c);
+}
+.g-wrongway span {
+  font: 900 13px/1 var(--g-body);
+  letter-spacing: 0.08em;
+  margin-left: 8px;
+  opacity: 0.9;
+}
+.g-wrongway.show {
+  animation: g-ww 0.5s var(--g-ease) both;
+}
+@keyframes g-ww {
+  from {
+    transform: translateX(-50%) scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* A refused hazard drop: the label shakes and turns red */
+.g-cursor.denied {
+  animation: g-shake 0.35s ease-in-out;
+}
+@keyframes g-shake {
+  20%, 60% { margin-left: -8px; }
+  40%, 80% { margin-left: 8px; }
+}
+
+@media (max-width: 700px) {
+  .g-options {
+    position: static;
+    width: 100%;
+    padding: 12px;
+    gap: 10px;
+  }
+  .g-wsw {
+    width: 34px;
+    height: 34px;
+  }
+  .g-opt {
+    grid-template-columns: 80px 1fr;
+  }
+  .g-lobbyhead .g-tagline,
+  .g-lobbyhead .g-rules {
+    display: none;
+  }
+}
+
+/* Phase changes: the new view fades in from the dark basalt colour (a soft cut, never a hard jump). */
+.g-wipe {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, #2b1d18 0%, #0e0705 75%);
+  opacity: 0;
+  pointer-events: none;
+}
+.g-wipe.go {
+  animation: g-wipe 0.55s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+@keyframes g-wipe {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Final (Sat 19): the champion stands on the right in a golden light; the results card sits on the left. */
+.g-screen.g-final {
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: clamp(16px, 5vw, 80px);
+  background: linear-gradient(90deg, rgba(14, 7, 5, 0.82) 0%, rgba(14, 7, 5, 0.55) 38%, rgba(14, 7, 5, 0) 62%);
+}
+.g-final .g-card {
+  max-width: min(600px, 100%);
+  animation: g-finalin 0.7s var(--g-ease) 0.35s both;
+}
+.g-final .g-wintitle {
+  animation: g-pop 0.5s var(--g-ease) 0.55s both;
+}
+.g-final .g-label::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  background: var(--g-ember);
+  /* a little crown */
+  clip-path: polygon(0 100%, 0 20%, 25% 60%, 50% 0, 75% 60%, 100% 20%, 100% 100%);
+}
+@keyframes g-finalin {
+  from {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+}
+@media (max-width: 900px) {
+  .g-screen.g-final {
+    align-items: flex-end;
+    justify-content: center;
+    padding-left: 16px;
+    background: linear-gradient(0deg, rgba(14, 7, 5, 0.86) 0%, rgba(14, 7, 5, 0.4) 45%, rgba(14, 7, 5, 0) 65%);
+  }
+}

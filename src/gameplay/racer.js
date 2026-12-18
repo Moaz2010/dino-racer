@@ -50,6 +50,10 @@ export const tuning = {
   shoveForce: 420 * PX, // m/s push, times my mass / their mass
   shoveStun: 0.3,
   shoveCooldown: 2.2,
+  // Walls (lobby option "Walls: On"): guard rails on both edges. A dino's centre stays this far inside the edge,
+  // and bounces off with this restitution (a little speed is scrubbed on a hard hit).
+  wallInset: 0.8,
+  wallBounce: 0.45,
 };
 
 const NO_CONTROLS = { throttle: 0, steer: 0, drift: false };
@@ -324,6 +328,7 @@ export function integrateRacer(racer, controls, dt, { data, events }) {
   racer.speed = racer.vel.dot(fwd);
   if (racer.finished) racer.vel.multiplyScalar(1 - Math.min(1, 1.5 * dt));
   racer.position.addScaledVector(racer.vel, dt);
+  if (data.course?.walls) bounceOffWalls(racer, data, events, dt);
 
   // ---- Vertical: follow the ground, fly off ramp edges, land
   const ground = data.groundHeight(racer.position, racer.trackIndex);
@@ -369,6 +374,33 @@ export function integrateRacer(racer, controls, dt, { data, events }) {
 
 const hazardList = [];
 const n = new THREE.Vector3();
+const wallP = new THREE.Vector3();
+const wallN = new THREE.Vector3();
+
+/**
+ * Guard rails: keep the dino's centre inside the path (data.width / 2 - wallInset from the centre line) and
+ * bounce its velocity off the rail. The centre line point comes from B's exact closestOnCentre, so corners and
+ * the rounded ends behind the start and past the finish all work the same way.
+ */
+function bounceOffWalls(racer, data, events, dt) {
+  const T = tuning;
+  const d = data.course.closestOnCentre(racer.position, wallP);
+  const limit = data.width / 2 - T.wallInset;
+  racer.wallCool = Math.max(0, (racer.wallCool || 0) - dt);
+  if (!(d > limit)) return;
+  wallN.set(racer.position.x - wallP.x, 0, racer.position.z - wallP.z).divideScalar(d);
+  racer.position.x = wallP.x + wallN.x * limit;
+  racer.position.z = wallP.z + wallN.z * limit;
+  const vn = racer.vel.x * wallN.x + racer.vel.z * wallN.z; // speed into the rail
+  if (vn <= 0) return;
+  racer.vel.x -= wallN.x * vn * (1 + T.wallBounce);
+  racer.vel.z -= wallN.z * vn * (1 + T.wallBounce);
+  if (vn > 8) racer.vel.multiplyScalar(0.9); // a hard hit costs a little speed
+  if (vn > 5 && racer.wallCool <= 0) {
+    racer.wallCool = 0.3;
+    events?.push({ type: 'wall', racer, speed: vn, at: racer.position.clone().addScaledVector(wallN, 0.9) });
+  }
+}
 
 /**
  * Apply B's obstacle effects (src/world/obstacles.js) to a racer, per Moaz's spec:

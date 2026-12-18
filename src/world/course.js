@@ -77,6 +77,11 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
       return plan(course, id) !== null;
     },
 
+    /** True if piece `id` fits and still leaves the track room to keep growing (it does not box itself in). */
+    isOpenAfter(id, depth = 2) {
+      return openAfter(course.cells, id, depth);
+    },
+
     /** Switch the environment (themes.js id): floor shader colours, path tint, walls and props. */
     setTheme(id) {
       const t = getTheme(id);
@@ -110,7 +115,7 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
         let lastId = null;
         for (let i = 0; i < startPieces; i++) {
           // Never the same corner piece twice in a row: the track flows instead of spiralling.
-          const fits = PIECES.filter((p) => plan(course, p.id) && !(p.id === lastId && p.id !== 'straight'));
+          const fits = PIECES.filter((p) => course.isOpenAfter(p.id) && !(p.id === lastId && p.id !== 'straight'));
           const pick = fits[Math.floor(rand() * fits.length)];
           if (!pick) break;
           const cells = plan(course, pick.id);
@@ -161,6 +166,36 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
 
     onTrack(position) {
       return course.distanceToCentre(position) <= ON_TRACK;
+    },
+
+    /**
+     * Closest point on the centre line (exact, from the grid cells around the position), written into `out`.
+     * Returns the distance. Walls (gameplay) push a dino back along (position - out).
+     */
+    closestOnCentre(position, out) {
+      const gx = Math.round(position.x / CELL);
+      const gz = Math.round(position.z / CELL);
+      let best = Infinity;
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oz = -1; oz <= 1; oz++) {
+          const i = course.lookup.get(key(gx + ox, gz + oz));
+          if (i === undefined) continue;
+          const d = closestInCell(course.cells[i], position, tmpClosest);
+          if (d < best) {
+            best = d;
+            out.copy(tmpClosest);
+          }
+        }
+      }
+      return best;
+    },
+
+    /** Guard rails along both edges (gameplay's lobby option "Walls"). Off = open edges over the lava. */
+    walls: false,
+    setWalls(on) {
+      if (course.walls === !!on && course.floor) return;
+      course.walls = !!on;
+      rebuild(course);
     },
 
     /**
@@ -269,10 +304,70 @@ export function createCourse(scene, { random = Math.random, startPieces = 2 } = 
  * If the track is boxed in, `pieces` can hold fewer than 2 (or none): gameplay then skips to the hazard.
  */
 export function drawHand(course, random = Math.random) {
-  const pool = PIECES.filter((p) => course.canPlace(p.id)).map((p) => p.id);
+  // Only pieces that fit AND leave the track open space to keep growing (play-test, Fri 18: the track spiralled
+  // into a pocket, then no road piece fitted any more and hands came with a single hazard card). Fall back to
+  // pieces that merely fit only if no safe one exists.
+  const fits = PIECES.filter((p) => course.canPlace(p.id)).map((p) => p.id);
+  const safe = fits.filter((id) => course.isOpenAfter(id));
+  const pool = safe.length ? safe : fits;
   const pieces = [];
   while (pieces.length < 2 && pool.length) pieces.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
-  return { pieces, hazard: HAZARD_IDS[Math.floor(random() * HAZARD_IDS.length)] };
+  // The hand is always 3 playable cards: if fewer road pieces fit, extra (different) hazards fill the hand.
+  const hzPool = HAZARD_IDS.filter((id) => course.hazardCells(id).length);
+  const hazards = [];
+  while (pieces.length + hazards.length < 3 && hzPool.length) hazards.push(hzPool.splice(Math.floor(random() * hzPool.length), 1)[0]);
+  return { pieces, hazard: hazards[0] || null, hazards };
+}
+
+/**
+ * Free room in front of the track end after `cells` were added: a flood fill over grid cells that are neither
+ * taken nor touching a taken cell (the placement rule), from the new finish cell. Stops counting at `cap`.
+ * The grid is endless, so a fill that reaches `cap` means the track is not boxed in.
+ */
+/**
+ * Does piece `id` fit after `cells` and leave the track open? Open = the flood fill below reaches its cap AND
+ * (looking `depth` pieces ahead) some next piece is open too, so a hand never runs out of road pieces.
+ */
+function openAfter(cells, id, depth, cap = 260) {
+  const p = planCells({ cells }, id);
+  if (!p || !p.ok) return false;
+  const body = cells.slice(0, -1);
+  const taken = new Set(body.map((c) => key(c.x, c.z)));
+  for (const c of p.cells.slice(0, -1)) taken.add(key(c.x, c.z));
+  if (openRoom(taken, p.cells.at(-1), cap) < cap) return false;
+  if (depth <= 0) return true;
+  const next = [...body, ...p.cells];
+  return PIECES.some((q) => openAfter(next, q.id, depth - 1, cap));
+}
+
+function openRoom(takenKeys, finish, cap = 260) {
+  const free = (x, z) => {
+    if (takenKeys.has(key(x, z))) return false;
+    for (let d = 0; d < 4; d++) if (takenKeys.has(key(x + DX[d], z + DZ[d]))) return false;
+    return true;
+  };
+  const seen = new Set();
+  const queue = [];
+  for (let d = 0; d < 4; d++) {
+    const x = finish.x + DX[d];
+    const z = finish.z + DZ[d];
+    if (free(x, z)) {
+      seen.add(key(x, z));
+      queue.push([x, z]);
+    }
+  }
+  while (queue.length && seen.size < cap) {
+    const [x, z] = queue.shift();
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DX[d];
+      const nz = z + DZ[d];
+      const k = key(nx, nz);
+      if (seen.has(k) || !free(nx, nz)) continue;
+      seen.add(k);
+      queue.push([nx, nz]);
+    }
+  }
+  return seen.size;
 }
 
 // ---------------------------------------------------------------- the grid
@@ -361,6 +456,30 @@ function cellGeometry(c) {
 }
 
 const tmp = new THREE.Vector3();
+const tmpClosest = new THREE.Vector3();
+/** Closest point to p on one cell's centre line (into out); returns the distance. */
+function closestInCell(c, p, out) {
+  const g = c.geo;
+  if (g.straight) {
+    const len = g.length;
+    const ux = (g.b.x - g.a.x) / len;
+    const uz = (g.b.z - g.a.z) / len;
+    const along = THREE.MathUtils.clamp((p.x - g.a.x) * ux + (p.z - g.a.z) * uz, 0, len);
+    out.set(g.a.x + ux * along, PATH_Y, g.a.z + uz * along);
+    return Math.hypot(p.x - out.x, p.z - out.z);
+  }
+  const r = CELL / 2;
+  const ang = Math.atan2(p.z - g.k.z, p.x - g.k.x);
+  let rel = ang - g.a0;
+  rel = Math.atan2(Math.sin(rel), Math.cos(rel)) * Math.sign(g.sweep);
+  if (rel >= 0 && rel <= Math.PI / 2) out.set(g.k.x + Math.cos(ang) * r, PATH_Y, g.k.z + Math.sin(ang) * r);
+  else {
+    const da = Math.hypot(p.x - g.a.x, p.z - g.a.z);
+    const db = Math.hypot(p.x - g.b.x, p.z - g.b.z);
+    out.copy(da < db ? g.a : g.b).setY(PATH_Y);
+  }
+  return Math.hypot(p.x - out.x, p.z - out.z);
+}
 /** Distance from p to a cell's centre line, and how far along the cell the closest point is. */
 function queryCell(c, p) {
   const g = c.geo;
@@ -458,6 +577,7 @@ function rebuild(course) {
     if (h) course.hazards.push(h);
   });
   group.add(buildPath(samples, course.theme));
+  if (course.walls) group.add(buildRails(samples, course.theme));
   group.add(buildFinish(last));
   group.add(buildStartLine(samples[PER_CELL]));
   group.add(buildGate(samples[PER_CELL], 'START', '#ffc25a'));
@@ -642,6 +762,129 @@ function buildPath(samples, theme) {
   return group;
 }
 
+let kerbTexture = null;
+/** Kerb blocks for the rail stripe: white blocks with dark seams; the theme's stripe colour tints them. */
+function getKerbTexture() {
+  if (kerbTexture) return kerbTexture;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 8;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 32, 8);
+  g.fillStyle = '#5a5a5a'; // every other block darker: reads as a racing kerb from the high camera
+  g.fillRect(32, 0, 32, 8);
+  g.fillStyle = '#141414';
+  g.fillRect(30, 0, 2, 8); // seams between blocks
+  g.fillRect(62, 0, 2, 8);
+  kerbTexture = new THREE.CanvasTexture(c);
+  kerbTexture.colorSpace = THREE.SRGBColorSpace;
+  kerbTexture.wrapS = THREE.RepeatWrapping;
+  kerbTexture.userData.keep = true;
+  return kerbTexture;
+}
+
+// Guard rail profile (metres out from the path edge, heights above the path top).
+const RAIL = { in: 0.05, out: 0.8, top: 0.9, bottom: -0.9, stripeLo: 0.4, stripeHi: 0.7 };
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Guard rails on both edges of the path (the "Walls: On" option): a low wall in the theme's stone or wood,
+ * a kerb stripe on the inside face (it blooms where the theme's stripe colour is above 1), squat posts every
+ * 6 m with a glowing cap, and end walls behind the start and past the finish. A few draw calls in total.
+ */
+function buildRails(samples, theme) {
+  const look = theme.rail || { color: 0x3a302a, stripe: [1, 1, 1], band: 0x222222, post: [1.5, 1.2, 0.8] };
+  const body = { pos: [], uv: [], idx: [] };
+  const stripe = { pos: [], uv: [], idx: [] };
+  const P = new THREE.Vector3();
+  // rows: per sample a pair of points [x, y, z, u, v]; consecutive samples are joined into quads.
+  const quadStrip = (d, rows) => {
+    const base = d.pos.length / 3;
+    rows.forEach(([a, b], i) => {
+      d.pos.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+      d.uv.push(a[3], a[4], b[3], b[4]);
+      if (i > 0) {
+        const q = base + (i - 1) * 2;
+        d.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+      }
+    });
+  };
+  for (const sx of [-1, 1]) {
+    const faces = { inner: [], top: [], outer: [], stripe: [] };
+    let dist = 0;
+    samples.forEach((s, i) => {
+      if (i > 0) dist += s.pos.distanceTo(samples[i - 1].pos);
+      const at = (lat, y, u, v) => {
+        P.copy(s.pos).addScaledVector(s.side, sx * (HALF + lat));
+        return [P.x, PATH_Y + y, P.z, u, v];
+      };
+      const u = dist / 3;
+      faces.inner.push([at(RAIL.in, RAIL.bottom, u, 0), at(RAIL.in, RAIL.top, u, 1)]);
+      faces.top.push([at(RAIL.in, RAIL.top, u, 0), at(RAIL.out, RAIL.top, u, 1)]);
+      faces.outer.push([at(RAIL.out, RAIL.top, u, 0), at(RAIL.out, RAIL.bottom, u, 1)]);
+      faces.stripe.push([at(RAIL.in - 0.03, RAIL.stripeLo, u, 0), at(RAIL.in - 0.03, RAIL.stripeHi, u, 1)]);
+    });
+    quadStrip(body, faces.inner);
+    quadStrip(body, faces.outer);
+    quadStrip(stripe, faces.top); // the top is the kerb: it is what the high race camera sees
+    quadStrip(stripe, faces.stripe);
+  }
+  const make = (d) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
+    geo.setIndex(d.idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const group = new THREE.Group();
+  group.name = 'rails';
+  const rail = new THREE.Mesh(make(body), new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.85, side: THREE.DoubleSide }));
+  rail.castShadow = true;
+  rail.receiveShadow = true;
+  const stripeMat = new THREE.MeshBasicMaterial({ map: getKerbTexture(), color: new THREE.Color(...look.stripe), side: THREE.DoubleSide });
+  group.add(rail, new THREE.Mesh(make(stripe), stripeMat));
+
+  // Posts every 4 samples (6 m) on both sides, each with a glowing cap: two instanced draw calls for all of them.
+  const postH = 1.35;
+  const postGeo = new THREE.BoxGeometry(0.85, postH, 0.85);
+  postGeo.translate(0, postH / 2 - 0.35, 0);
+  const capGeo = new THREE.BoxGeometry(0.62, 0.16, 0.62);
+  const spots = [];
+  for (let i = 2; i < samples.length - 1; i += 4) for (const sx of [-1, 1]) spots.push([samples[i], sx]);
+  const postMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.band), roughness: 0.8, flatShading: true });
+  const posts = new THREE.InstancedMesh(postGeo, postMat, spots.length);
+  const caps = new THREE.InstancedMesh(capGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(...look.post) }), spots.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const one = new THREE.Vector3(1, 1, 1);
+  spots.forEach(([s, sx], k) => {
+    P.copy(s.pos).addScaledVector(s.side, sx * (HALF + (RAIL.in + RAIL.out) / 2)).setY(PATH_Y);
+    q.setFromAxisAngle(UP_AXIS, s.heading);
+    posts.setMatrixAt(k, m.compose(P, q, one));
+    P.y = PATH_Y + postH - 0.35 + 0.08;
+    caps.setMatrixAt(k, m.compose(P, q, one));
+  });
+  posts.castShadow = true;
+  group.add(posts, caps);
+
+  // End walls: behind the start and past the finish, so nobody drives off either end.
+  const endMat = new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.85, flatShading: true });
+  for (const [s, back] of [[samples[0], 1], [samples.at(-1), -1]]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 + RAIL.out * 2, RAIL.top - RAIL.bottom, RAIL.out - RAIL.in), endMat);
+    wall.position.copy(s.pos).addScaledVector(s.tangent, -back * 0.3).setY(PATH_Y + (RAIL.top + RAIL.bottom) / 2);
+    wall.rotation.y = s.heading;
+    wall.castShadow = true;
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, RAIL.stripeHi - RAIL.stripeLo, 0.04), stripeMat);
+    glow.position.copy(s.pos).addScaledVector(s.tangent, -back * 0.3 + back * ((RAIL.out - RAIL.in) / 2 + 0.03));
+    glow.position.y = PATH_Y + (RAIL.stripeLo + RAIL.stripeHi) / 2;
+    glow.rotation.y = s.heading;
+    group.add(wall, glow);
+  }
+  return group;
+}
+
 let checkerTexture = null;
 function getCheckerTexture() {
   if (checkerTexture) return checkerTexture;
@@ -764,7 +1007,10 @@ function buildCellLines(cells) {
 function buildLavaFloor(group, samples, theme) {
   const box = new THREE.Box3();
   samples.forEach((s) => box.expandByPoint(s.pos));
-  box.expandByScalar(320); // big enough that the high build camera never sees past the edge
+  // Big enough that the high build camera never sees past the edge: at least 320 m, and more for a long course
+  // (the overview of a 650 m course showed the floor's edge in the first build frames, Sat 19).
+  const span = Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
+  box.expandByScalar(Math.max(320, span * 1.1));
   const sizeX = box.max.x - box.min.x;
   const sizeZ = box.max.z - box.min.z;
   const centre = new THREE.Vector3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2);
@@ -775,7 +1021,7 @@ function buildLavaFloor(group, samples, theme) {
     y: LAVA_Y,
     light: false,
     scale: [sizeX / theme.floor.scale, sizeZ / theme.floor.scale], // one crust plate (or ripple cell) per few metres
-    segments: [Math.ceil(sizeX / 6), Math.ceil(sizeZ / 6)],
+    segments: [Math.min(220, Math.ceil(sizeX / 6)), Math.min(220, Math.ceil(sizeZ / 6))],
   });
   // Theme colours (themes.js): the same Voronoi shader reads as lava, a river, quicksand or tar.
   const u = floor.material.uniforms;

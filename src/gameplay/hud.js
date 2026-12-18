@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { ITEM_LABELS, ITEM_COLORS } from './items.js';
 import { TARGET_SCORE } from './rounds.js';
 import { getPiece } from '../world/pieces.js';
+import { THEMES, THEME_ORDER } from '../world/themes.js';
 
 // Shown on the lobby screen (graded features). B: edit this list as your features land.
 export const GRAPHICS_FEATURES = [
@@ -22,6 +23,12 @@ export const GRAPHICS_FEATURES = [
   'Animated .glb dinosaurs (skeletal animation)',
   'Physics-driven Egg Bomb (cannon-es)',
 ];
+
+/** CSS gradient that previews a world's floor (lava, river, quicksand, tar) from its shader colours. */
+function floorCss(t) {
+  const c = (v, k = 1) => `rgb(${v.map((x) => Math.round(Math.min(1, x * k) * 255)).join(',')})`;
+  return `radial-gradient(circle at 30% 35%, ${c(t.floor.hot)} 0%, ${c(t.floor.cool, 1.6)} 45%, ${c(t.floor.crust, 1.4)} 100%)`;
+}
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -75,6 +82,7 @@ export function createHud(handlers) {
   const root = document.createElement('div');
   root.className = 'g-layer';
   root.innerHTML = `
+    <div class="g-wipe" data-k="wipe"></div>
     <div class="g-tags" data-k="tags"></div>
     <div class="g-race" hidden>
       <div class="g-roundchip"><span class="g-label">Round</span><b data-k="round">1</b><span class="g-roundinfo" data-k="roundInfo"></span></div>
@@ -85,6 +93,8 @@ export function createHud(handlers) {
     <div class="g-count" data-k="count"></div>
     <div class="g-banners" data-k="banners"></div>
     <div class="g-cursor" data-k="cursor" hidden></div>
+    <div class="g-roundtitle" data-k="roundTitle" hidden></div>
+    <div class="g-wrongway" data-k="wrongWay" hidden></div>
     <div class="g-camchip" data-k="camchip" hidden></div>
 
     <div class="g-screen g-lobby" data-screen="lobby">
@@ -95,14 +105,27 @@ export function createHud(handlers) {
         <ul class="g-rules"><li><b>+3</b> round winner</li><li><b>+1</b> runner-up</li><li>first to <b>${TARGET_SCORE}</b></li></ul>
       </header>
       <div class="g-lobbyfoot">
+        <div class="g-options" data-k="options">
+          <div class="g-opt g-opt-world">
+            <span class="g-optlabel">World <kbd>G</kbd></span>
+            <div class="g-worlds" data-k="worlds"></div>
+          </div>
+          <div class="g-opt">
+            <span class="g-optlabel">Walls <kbd>R</kbd></span>
+            <button class="g-seg" data-a="walls" data-k="wallsSeg"><span>On</span><span>Off</span></button>
+            <small class="g-optnote" data-k="wallsNote"></small>
+          </div>
+          <div class="g-opt">
+            <span class="g-optlabel">Weapons <kbd>T</kbd></span>
+            <button class="g-seg" data-a="items" data-k="itemsSeg"><span>On</span><span>Off</span></button>
+            <small class="g-optnote" data-k="itemsNote"></small>
+          </div>
+        </div>
         <div class="g-slots" data-k="slots"></div>
         <div class="g-lobbybar">
-          <button class="g-btn primary" data-a="start">Start race <kbd>Enter</kbd></button>
-          <button class="g-btn" data-a="items" data-k="itemsBtn">Weapons on <kbd>T</kbd></button>
-          <button class="g-btn" data-a="theme" data-k="themeBtn">World: rotate <kbd>G</kbd></button>
+          <button class="g-btn primary" data-a="start">Start the match <kbd>Enter</kbd></button>
+          <p class="g-joinhint" data-k="joinHint"></p>
           <button class="g-btn ghost" data-a="controls">Controls</button>
-          <p class="g-joinhint">Press your <b>shove</b> key to join: <kbd>Q</kbd> <kbd>R Shift</kbd> <kbd>U</kbd> <kbd>Num 7</kbd> or a pad's A.
-            Left and right pick a dino. Empty seats race as AI.</p>
         </div>
         <div class="g-controls" data-k="controls" hidden>
           <table class="g-keys">
@@ -117,8 +140,8 @@ export function createHud(handlers) {
           </table>
           <p>Weapons: <b>Egg Bomb</b> (thrown forward), <b>Tail Swipe</b> (hits racers beside you),
           <b>Roar Wave</b> (pushes everyone away), <b>Speed Meteor</b> (boost, ram rivals).
-          Build: left/right choose a card, shove plays it; a hazard card gives you a cursor (left/right along the
-          course, up/down across it).</p>
+          Build: left/right choose a card, shove (or a click) plays it; a hazard card gives you a cursor: point at
+          the course with the mouse and click, or left/right along the course, up/down across it, shove drops it.</p>
           <p class="g-feat">Graphics: ${GRAPHICS_FEATURES.map(esc).join(' &middot; ')}</p>
         </div>
       </div>
@@ -174,10 +197,11 @@ export function createHud(handlers) {
   root.addEventListener('click', (e) => {
     const card = e.target.closest('.g-cardp');
     if (card && !card.parentElement.classList.contains('solo')) return handlers.card?.(Number(card.dataset.i));
-    const a = e.target.closest('[data-a]')?.dataset.a;
+    const btn = e.target.closest('[data-a]');
+    const a = btn?.dataset.a;
     if (!a) return;
     if (a === 'controls') $('controls').hidden = !$('controls').hidden;
-    else handlers[a]?.();
+    else handlers[a]?.(btn.dataset.id);
   });
 
   // ---- Name tags and pops (DOM over the canvas, placed by projecting world positions)
@@ -273,8 +297,54 @@ export function createHud(handlers) {
     knockout(r) {
       this.banner(`<b>${esc(r.isHuman ? r.tagName : r.name)}</b> is out`, r.color);
     },
-    /** slots: [{ color, device label or null, species name, twist, human }] */
-    renderLobby(slots, itemsOn, world = null) {
+    /** Phase change (lobby to build, build to countdown, scores to final): the new view fades in from dark. */
+    wipe() {
+      const el = $('wipe');
+      el.classList.remove('go');
+      void el.offsetWidth;
+      el.classList.add('go');
+    },
+    /** Big title card at the start of a round's build phase: ROUND n, the world, the walls rule. */
+    roundTitle(round, world, rule) {
+      const el = $('roundTitle');
+      el.innerHTML = `<span class="g-rt-kicker">${esc(world)} &middot; ${esc(rule)}</span><span class="g-rt-big">Round ${round}</span>
+        <span class="g-rt-sub">Build the course: one card each</span>`;
+      el.hidden = false;
+      el.classList.remove('show');
+      void el.offsetWidth;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => (el.hidden = true), 2300);
+    },
+    /** A player is driving back up the course. */
+    wrongWay(r) {
+      const el = $('wrongWay');
+      el.style.setProperty('--c', r.color);
+      el.innerHTML = `<b>${esc(r.tagName)}</b> wrong way! <span>Turn around</span>`;
+      el.hidden = false;
+      el.classList.remove('show');
+      void el.offsetWidth;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => (el.hidden = true), 1600);
+    },
+    /** slots: [{ color, device label or null, species name, twist, human }]; opts: { itemsOn, walls, theme, shown } */
+    renderLobby(slots, opts) {
+      const { itemsOn, walls, theme } = opts;
+      $('worlds').innerHTML = [...THEME_ORDER, 'random']
+        .map((id) => {
+          const t = THEMES[id];
+          const sw = t ? `--a:#${t.skyHorizon.toString(16).padStart(6, '0')};--b:#${t.rail.color.toString(16).padStart(6, '0')};--s:${floorCss(t)}` : '';
+          return `<button class="g-world${id === theme ? ' on' : ''}${t ? '' : ' rnd'}" data-a="theme" data-id="${id}" style="${sw}">
+            <span class="g-wsw" aria-hidden="true">${t ? '' : '?'}</span><span class="g-wname">${t ? esc(t.name) : 'Random'}</span></button>`;
+        })
+        .join('');
+      $('wallsSeg').classList.toggle('off', !walls);
+      $('wallsNote').textContent = walls ? 'Guard rails: bounce off the edges' : `Open edges: fall in the ${theme === 'random' ? 'abyss' : THEMES[theme].floorWord}`;
+      $('itemsSeg').classList.toggle('off', !itemsOn);
+      $('itemsNote').textContent = itemsOn ? 'Item boxes on the course' : 'A clean race: no item boxes';
+      const joined = slots.filter((s) => s.human).length;
+      $('joinHint').innerHTML = `<b>${joined || 1} of 4 players</b>. Join with your <b>shove</b> key: <kbd>Q</kbd> <kbd>R Shift</kbd> <kbd>U</kbd> <kbd>Num 7</kbd> or a pad's A. Left and right pick a dino; empty seats race as AI.`;
       $('slots').innerHTML = slots
         .map(
           (s, i) => `<div class="g-slot ${s.human ? 'joined' : ''}" style="--c:${s.color}">
@@ -284,17 +354,14 @@ export function createHud(handlers) {
             ${s.human ? '' : '<div class="g-slotjoin">press shove to join</div>'}</div>`,
         )
         .join('');
-      $('itemsBtn').innerHTML = `Weapons ${itemsOn ? 'on' : 'off'} <kbd>T</kbd>`;
-      $('itemsBtn').classList.toggle('off', !itemsOn);
-      if (world) $('themeBtn').innerHTML = `World: <b>${esc(world)}</b> <kbd>G</kbd>`;
     },
     /** b = build state from build.js */
     renderBuild(b, color, human) {
       const name = b.builder ? b.builder.name : '';
       $('builder').innerHTML = `<span class="g-chip" style="--c:${color}">${esc(name)}</span> ${b.mode === 'place' ? 'places a hazard' : 'builds'}`;
       $('buildHint').innerHTML = b.mode === 'place'
-        ? human ? '<kbd>&larr;</kbd><kbd>&rarr;</kbd> along the course &nbsp; <kbd>&uarr;</kbd><kbd>&darr;</kbd> across &nbsp; <b>shove</b> drops it' : 'placing a hazard...'
-        : human ? '<kbd>&larr;</kbd><kbd>&rarr;</kbd> choose &nbsp; <b>shove</b> plays the card' : 'choosing a card...';
+        ? human ? '<b>Click</b> the course, or <kbd>&larr;</kbd><kbd>&rarr;</kbd> along it, <kbd>&uarr;</kbd><kbd>&darr;</kbd> across, <b>shove</b> drops it' : 'placing a hazard...'
+        : human ? '<kbd>&larr;</kbd><kbd>&rarr;</kbd> choose, <b>shove</b> or a <b>click</b> plays the card' : 'choosing a card...';
       const total = b.mode === 'place' ? 10 : 12;
       const left = Math.max(0, b.timer / total);
       $('buildTimer').style.transform = `scaleX(${left})`;
@@ -415,7 +482,7 @@ export function createHud(handlers) {
         .join('');
     },
     /** Label that follows the hazard cursor in the build view (pos = null hides it). */
-    cursor(pos, text = '', ok = true, color = '#fff', camera = null) {
+    cursor(pos, text = '', ok = true, color = '#fff', camera = null, why = '', denied = false) {
       const el = $('cursor');
       el.hidden = !pos;
       if (!pos) return;
@@ -424,7 +491,8 @@ export function createHud(handlers) {
       el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
       el.style.setProperty('--c', color);
       el.classList.toggle('bad', !ok);
-      const html = `${esc(text)}<small>${ok ? 'drop it here' : 'not here'}</small>`;
+      el.classList.toggle('denied', denied);
+      const html = `${esc(text)}<small>${ok ? 'drop it here' : `not here: ${esc(why)}`}</small>`;
       if (el.dataset.html !== html) {
         el.dataset.html = html;
         el.innerHTML = html;
