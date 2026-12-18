@@ -3,7 +3,31 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
-(in progress)
+### 2026-12-18 evening: my whole part is done and tested in PIE
+**How to see it:** open `Gameplay/Maps/L_GameplayTest` (GameMode override `BP_RoundManager`), Play. Lobby: join with
+your shove key (Q, Right Shift, U, Numpad 7) or pad A, left/right picks a dino, Enter starts. F8 in the lobby =
+autopilot (4 AI seats play a whole match by themselves), G walls, B world, T items, M mute, keys 1-4 hand every
+racer a weapon (debug).
+
+**Done and tested** (images in `img/`):
+* Stubs for A and B's parts (`Gameplay/Stubs`): track with build phase and a real hazard cursor, hazards, dino visual.
+* `BP_DinoPawn` (full web handling port), `BP_LeaderCamera`, `BP_CouchController` (K1-K4 + 4 pads).
+* `BP_RoundManager`: lobby, build (cards, ghost, hazard cursor, AI builders), countdown, race, falls and respawn,
+  off-screen out, scoring, scoreboard, final screen. Autopilot match to 10 runs by itself (C-race1, C-ui-final).
+* Shove, 4 weapons from item boxes (Egg Bomb, Tail Swipe, Roar Wave, Speed Meteor; all seen hitting in PIE), 5 hazard
+  effects (tar, boost pad, log, bumper, geyser), AI (racing line, lanes, shoves, item use).
+* 4 local players: K1-K4 joined and drove in the same race through the real device path.
+* UI `WBP_GameUI`: lobby, build cards, race HUD, scoreboard, final (C-ui-build, C-ui-race, C-ui-scores, C-ui-final).
+* Effects: mesh pulses for egg blast, shockwave rings, lava splash, OUT burst, pickup pop, confetti; boost flame and
+  drift sparks on the pawn; camera shake and FOV punch; slow motion on the match-winning round (C-race-fx).
+* Sounds: 24 synthesized SoundWaves (`Gameplay/Audio`, port of the web recipes), one per event and phase.
+
+**Not done:** Niagara versions of the effects (mesh pulses stand in), speed lines, engine loop sound, music; lobby
+background is plain; UI is laid out for 1920x1080 (clips in a small square PIE window). Untested with real
+gamepads (no pad here): pads use the same InAxis / InPress path as the keyboards, which is tested.
+
+**For the merge:** swap `TrackClass` to B's `BP_TrackBuilder` and `DinoVisualClass` to A's `BPC_DinoVisual`
+(class defaults on `BP_RoundManager` / `BP_DinoPawn`); no shared-base change was needed.
 
 ## Plan
 - [x] 1a. `Gameplay/Stubs/BP_TrackStub` (BPI_Track on a grid course: start + random pieces + finish, quarter-arc
@@ -31,8 +55,8 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
   (close spin / far push), `BP_Weapon_SpeedMeteor` (boost + ram); FX pulses (`FX/BP_FXPulse`), pop text
   (`FX/BP_PopText`). Weapons only from 6 s. Tested: swipe and meteor fire in PIE (img/C-weapons.png).
 - [x] 8. Hazard effects from HazardsAt: tar slow, pad boost, log wall bounce, bumper knock, geyser launch (log shows all)
-- [ ] 9. 4 local players + AI
-- [ ] 10. UI, effects, sounds, autopilot match
+- [x] 9. 4 local players + AI (tested: K1-K4 joined, built and drove one race; AI fills empty seats)
+- [x] 10. UI, effects, sounds, autopilot match (tested: see test results)
 
 ## Decisions to confirm
 - AI lives in BP_RoundManager (`AIControls`, `AIWantsShove`, `AIWantsItem`) with per-racer AI fields on the pawn,
@@ -69,6 +93,9 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
   match-winning scores, back to 1.0 on the final screen, confetti + CHAMPION pop (img/C-ui-final.png).
 - 2026-12-18 hazard cursor (gb_ui_cursor, builder colour, red when the cell is not allowed) and boost flame / drift
   sparks on the pawn (img/C-hazard-cursor.png, img/C-race-fx.png). No `Accessed None` in the whole session log.
+
+- 2026-12-18 4 humans: K1-K4 joined with Confirm (the shove key), every build turn played, all four drove with
+  their own Accel / Steer (`Device` K1-K4, `IsHuman` true); two steered into lava on purpose and went out.
 
 ## Notes
 - DSL sources for every Blueprint are kept in `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/` (local).

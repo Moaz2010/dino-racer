@@ -148,7 +148,8 @@ Project: `unreal/Dino_overdrive/` (UE 5.9, Blueprint only, Git LFS). Full note: 
 2. [x] Separate projects + contracts: owner folders `Gameplay/` (C), `Dinos/` (A), `World/` (B); shared base
    `Data/`, `Input/`, `Interfaces/` (BPI_DinoVisual, BPI_Track, BPI_Hazard, S_HazardHit). All structs use double
    floats now. Rules: `docs/agents/unreal-rules.md`; guides `docs/agents/unreal-*.md`.
-3. [ ] C (Moaz): stubs, BP_DinoPawn on L_TestTrack, camera, rounds, shove, weapons, hazards effects, 4 players, AI, HUD.
+3. [x] C (Moaz): whole part done and tested in PIE (Fri 18): stubs, BP_DinoPawn, camera, rounds, shove, 4 weapons,
+   hazard effects, 4 local players + AI, UI, effects, synth sounds, autopilot match. Report: `docs/unreal-log/C.md`.
 4. [ ] A (Youssef): copy the project, `Dinos/BPC_DinoVisual` (BPI_DinoVisual) + animation Blueprints + showroom.
 5. [ ] B (Adham): copy the project, `World/BP_TrackBuilder` (BPI_Track) + hazards (BPI_Hazard) + lava, themes, L_Race.
 Blocked: none. Ask Moaz for new struct fields or Data Table rows (shared base lives once).
@@ -290,4 +291,6 @@ Blocked: none. Ask Moaz for new struct fields or Data Table rows (shared base li
   Checked here (CSV types, script syntax, 300 random courses, glb headers); not yet run inside Unreal.
 * Next: play-test with real people and tune (camera height, shove force, corner speeds); real sounds; a
   Pteranodon glide visual; "OUT!" and sink animations once Youssef's clips exist.
+* Unreal (Fri 18): done, everything in `Content/DinoRacer/Gameplay`, test map `Gameplay/Maps/L_GameplayTest`;
+  report and decisions to confirm in `docs/unreal-log/C.md`. Next: merge with A and B (swap the two stub classes).
 * Blocked: none.
