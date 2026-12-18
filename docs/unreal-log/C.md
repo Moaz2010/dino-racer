@@ -3,6 +3,16 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: pack camera and checkpoints (Moaz's request)
+* Camera frames the whole pack, not just the leader: it aims at the middle between the leader and the last dino
+  still in and zooms out as the pack spreads (x1.0 at 18 m, up to x1.75); the leader is still kept on screen. Tested:
+  37 m spread, zoom 1.21, all 4 dinos on screen. Off-screen knockout still applies, only to dinos far behind.
+* Checkpoints: `Gameplay/BP_Checkpoint` gates every 60 m of the course (rebuilt each round), orange, green when the
+  first dino passes (CHECKPOINT! + sound). If every dino still in goes out at the same moment, they all come back
+  side by side at the last checkpoint passed (or the start) with 3 s ghost and no shoves, and the race goes on.
+  Tested with the `DebugWipe` hook (img/C-checkpoint-wipe.png); full 8-round match, 35 checkpoints, 0 errors.
+* Player cards show the race position (was the score rank).
+
 ### 2026-12-18 night: merged with A and B locally, log errors fixed, camera and UI upgrade
 * Merge switches set: `BP_RoundManager.TrackClass` = B's `World/BP_TrackBuilder`, `BP_DinoPawn.DinoVisualClass` =
   A's `Dinos/BPC_DinoVisual` (A's and B's folders copied into my project from the repo, not redelivered). The stub
@@ -75,6 +85,8 @@ gamepads (no pad here): pads use the same InAxis / InPress path as the keyboards
 - [x] 10. UI, effects, sounds, autopilot match (tested: see test results)
 
 ## Decisions to confirm
+- Checkpoint respawn only when everyone still in is knocked out in the same moment; when one dino is left it still
+  wins the round (the web rule). Gates every 60 m. Both are one-line changes in `CheckWipe` / `MakeCheckpoints`.
 - AI lives in BP_RoundManager (`AIControls`, `AIWantsShove`, `AIWantsItem`) with per-racer AI fields on the pawn,
   not in a separate BP_AIController: one place to tune, no possession needed. Boost-pad seeking is left out.
 - The camera is a plain follower (`Place(DT, Snap, LeadLoc, LeadVel, RoadYaw)`): the RoundManager feeds it.
