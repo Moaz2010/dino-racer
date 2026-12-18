@@ -2,16 +2,12 @@
 // The hand itself comes from B: drawHand(course) -> { pieces: [2 ids that fit], hazard: id }.
 import { getPiece } from '../world/pieces.js';
 
-/**
- * Hazard cards (B's hazard ids). `type` = the obstacle type built with obstacles.js today.
- * B's task 9 adds a real fallen log and bumper; until then Bone Pile (solid) and Stomper (throws you away)
- * stand in for them. Change `type` here when they land.
- */
+/** Hazard cards (B's hazard ids). `type` = the hazard type in world/hazards.js. */
 export const HAZARDS = {
   tar: { type: 'tar', name: 'Tar Pit', text: 'Top speed x0.45 inside', danger: 1 },
   boostpad: { type: 'boostpad', name: 'Boost Pad', text: 'Top speed x1.45 for 0.9 s', danger: 0 },
-  log: { type: 'bones', name: 'Fallen Log', text: 'Solid: dinos bounce off', danger: 1 },
-  bumper: { type: 'stomper', name: 'Bumper', text: 'Launches dinos away', danger: 2 },
+  log: { type: 'log', name: 'Fallen Log', text: 'Solid: dinos bounce off', danger: 1 },
+  bumper: { type: 'bumper', name: 'Bumper', text: 'Launches dinos away', danger: 2 },
   geyser: { type: 'geyser', name: 'Lava Geyser', text: 'Erupts every 3 s: knocks you out', danger: 3 },
 };
 

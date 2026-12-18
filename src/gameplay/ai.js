@@ -9,23 +9,26 @@ const target = new THREE.Vector3();
 const probe = new THREE.Vector3();
 /** Corner speeds (m/s) the AI slows to: gentle bends .. sharp corners and S-bends. */
 export const AI_CORNER = { fast: 25, slow: 13 }; // scaled with the 30 m/s top speed (was 30 / 17)
-const AVOID = new Set(['tar', 'bones', 'geyser', 'lava', 'stomper']);
+const AVOID = new Set(['tar', 'bones', 'geyser', 'lava', 'stomper', 'log', 'bumper']);
 
 export function createAIBrain({ skill = 0.9, lane = 0, phase = Math.random() * 10 } = {}) {
   return { skill, lane, phase, rlIndex: -1, stuck: 0, reverse: 0, controls: { throttle: 0, steer: 0, drift: false } };
 }
 
-/** Is a point bad to drive through (static hazard nearby or off the road)? */
+/** How far from each hazard's centre the AI keeps its target (metres). */
+const AVOID_R = { tar: 5, log: 4.4, bumper: 4.2, geyser: 4.8, bones: 4.2, lava: 3.6 };
+
+/** Is a point bad to drive through (a hazard nearby or off the road)? Pure geometry: it never "touches" a hazard. */
 function bad(data, p, i) {
   if (Math.abs(data.centre.lateral(p, i)) > data.width / 2 - 1.6) return true;
-  if (data.lava?.contains(p)) return true;
   for (const o of data.obstacles) {
     if (!AVOID.has(o.type)) continue;
-    const r = o.type === 'bones' ? 4.2 : o.type === 'stomper' ? 0 : 3.6;
-    if (r && Math.hypot(o.position.x - p.x, o.position.z - p.z) < r) return true;
+    const r = AVOID_R[o.type] || 3.6;
+    const dx = o.position.x - p.x;
+    const dz = o.position.z - p.z;
+    if (dx * dx + dz * dz < r * r) return true;
   }
-  const hz = data.hazardsAt?.(p, []);
-  return !!hz?.some((e) => e.type === 'wall' || e.type === 'slow' || e.type === 'lava');
+  return false;
 }
 
 /** gap: metres the race leader is ahead of this AI (0 when this AI leads). */

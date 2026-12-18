@@ -39,6 +39,22 @@ build camera, 10 s rounds, debug panels on screen, no feedback. What changed, by
   AI corner speeds 25/13; off-screen grace 0.15 -> 0.4 s and 6% past the edge; weapon hit spin 1.0 -> 0.7 s and
   speed x0.5 (was x0.3); no weapons in the first 3.5 s. Measured rounds: about 20 to 35 s (was about 10 s).
 
+## Finishing pass for the Sunday demo (Fri 18 night, Claude for Moaz) - LIVE CHECKPOINT
+A fresh agent can continue from here. Plan, in order (tick as done):
+1. [x] Committed the paused feel-pass edits (6b66fa5). Merged Adham's branch `claude/relaxed-archimedes-0oj5pi`
+   (0a9c3b1): lava.js and lighting.js keep main's play-test look, course.js keeps main's glowing walls and now uses
+   B's normal-mapped PBR path material (`getPathMaterial`). Youssef's PR #1 was already merged. No open PRs.
+2. [x] Gameplay uses B's real hazards: `build.js` places with `course.placeHazard`, preview with `createHazard`;
+   `picks.js` types are `log` / `bumper`; AI avoids them by geometry (no more probing `hits`, which squashed bumpers).
+3. [ ] Themes: volcano, jungle, canyon, tar swamp (floor shader colours, path tint, light, fog, props), lobby pick or
+   rotate per round.
+4. [ ] User camera: C toggles shared leader camera / chase-orbit camera on P1 with mouse look + wheel (rules still
+   use a hidden "rule camera", so knockouts stay fair).
+5. [ ] Pacing and AI: longer start course, fewer instant AI deaths, edge warning check.
+6. [ ] Music (Web Audio), menus polish, gamepad test with a mocked Gamepad API.
+7. [ ] Deploy + game.iqraxis.com domain; submission pack in docs/submission/; design review + fresh play-test.
+Tools: `node tools/playtest.cjs <out> <seconds> [query]` with `npm run dev` running (screenshots + round log + fps).
+
 ## A: Youssef (dinos and animation)
 * Done: tasks 1 to 10 of my guide. `DINO_TYPES` has the species table (stats, twist, file) for Raptor,
   Triceratops, Pteranodon, T-Rex (+ Stegosaurus, still in gameplay's list). 5 rigged `.glb` dinos with all 9 clips

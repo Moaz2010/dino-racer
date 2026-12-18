@@ -8,12 +8,12 @@
 //     the action key drops it. One hazard per cell, never on the first 2 cells or the finish.
 // When time runs out the highlighted card is played automatically. AI builders play by themselves.
 //
-// Hazards are built with B's createObstacle (obstacles.js) and kept in our own group until B's task 9 adds
-// course.placeHazard; the effects reach the racers through data.hazardsAt (courseData.js).
+// Hazards go onto the course with B's course.placeHazard (hazards.js draws and hit-tests them); the effects reach
+// the racers through data.hazardsAt (courseData.js).
 import * as THREE from 'three';
 import { drawHand, getStoneTexture } from '../world/course.js';
 import { getPiece } from '../world/pieces.js';
-import { createObstacle } from '../world/obstacles.js';
+import { createHazard } from '../world/hazards.js';
 import { buildCourseData } from './courseData.js';
 import { cardForPiece, cardForHazard, aiChooseCard } from './picks.js';
 
@@ -43,9 +43,7 @@ export function createBuild({ scene, course, data }) {
     hazards: [], // { type, card, cell, lane, obj }
   };
 
-  const hazardGroup = new THREE.Group();
-  hazardGroup.name = 'placed_hazards';
-  scene.add(hazardGroup);
+  const LANE_M = course.width / 2 - 2.2; // metres per lane step for the hazard cursor
 
   // ---- Hazard cursor marker: a glowing ring the size of the hazard, a light beam you can see from the high
   // build camera, and a bobbing pin. Green = you can drop it here, red = not allowed (start, finish, taken).
@@ -99,7 +97,7 @@ export function createBuild({ scene, course, data }) {
   });
   let ghost = null;
   let ghostPts = [];
-  // Hazard preview: the real obstacle (B's createObstacle), standing where the cursor is.
+  // Hazard preview: the real hazard (B's createHazard), standing where the cursor is.
   const previewGroup = new THREE.Group();
   previewGroup.name = 'hazard_preview';
   scene.add(previewGroup);
@@ -118,23 +116,15 @@ export function createBuild({ scene, course, data }) {
     clearPreview();
     if (!card) return;
     const s = cellSample(state.cursor.cell);
-    const obj = createObstacle(previewGroup, { pos: s.pos, heading: s.heading, side: s.side }, { type: card.type, lane: LANES[state.cursor.lane], period: 3, offset: 0 }, course.width / 2);
+    // B's real hazard, built into the preview group at the cursor (same lane maths as course.placeHazard below).
+    const obj = createHazard(previewGroup, card.type, s, state.cursor.cell, LANES[state.cursor.lane] * LANE_M);
     if (obj) hzPreview = { key, obj };
   }
   const stamps = []; // flashes where a piece was just placed
 
-  function placedHits(pos) {
-    const out = [];
-    for (const h of state.hazards) {
-      if (h.obj.position.distanceToSquared(pos) > 15 * 15) continue;
-      const e = h.obj.hits(pos);
-      if (e) out.push(e);
-    }
-    return out;
-  }
-
+  // The course owns the placed hazards now (B's course.placeHazard): it draws, animates and hit-tests them.
   function refresh() {
-    buildCourseData(course, data, { obstacles: state.hazards.map((h) => h.obj), hazardsAt: placedHits });
+    buildCourseData(course, data, { obstacles: course.hazards, hazardsAt: null });
   }
 
   /** Centre-line points a piece would add after the current last cell (its finish cell moves to the end). */
@@ -240,11 +230,8 @@ export function createBuild({ scene, course, data }) {
   }
 
   function addHazard(card, ci, lane) {
-    const s = cellSample(ci);
-    const opts = { type: card.type, lane, period: 3, offset: Math.random() * 3 };
-    const obj = createObstacle(hazardGroup, { pos: s.pos, heading: s.heading, side: s.side }, opts, course.width / 2);
+    const obj = course.placeHazard(card.type, ci, { lane: lane * LANE_M }); // also clears item boxes on that cell
     if (!obj) return;
-    course.cells[ci].hazard = true; // B's course skips item boxes on hazard cells
     state.hazards.push({ type: card.type, card: card.id, cell: ci, lane, obj });
   }
 
@@ -336,8 +323,7 @@ export function createBuild({ scene, course, data }) {
     },
     /** New match: B's start track (8 straight cells + 2 random pieces + finish), no hazards. */
     newMatch() {
-      for (const h of state.hazards) hazardGroup.remove(h.obj.object);
-      state.hazards = [];
+      state.hazards = []; // course.reset() below drops the cells, and their hazards with them
       course.reset();
       refresh();
     },
@@ -406,7 +392,6 @@ export function createBuild({ scene, course, data }) {
     },
     /** Animate the placed hazards (call every frame). */
     tick(dt, time) {
-      for (const h of state.hazards) h.obj.update(dt, time);
       ghostMat.uniforms.uTime.value = time;
       if (ghost) ghost.position.y = 1.0 + Math.sin(time * 3) * 0.35;
       if (hzPreview) hzPreview.obj.update(dt, time);
