@@ -51,19 +51,16 @@ If you need something from another area, write it in STATUS.md under "blocked" o
 
 ## Unreal version (from Fri 18 Dec)
 
-The Unreal Engine 5.9 project is in the repo: **`unreal/Dino_overdrive/`** (Blueprint only, Git LFS for
-`.uasset`/`.umap`; run `git lfs install` once, then `git pull`). Everything lives under `/Game/DinoRacer`.
-Read `docs/handoff/2026-12-18-unreal-setup-moaz.md` first: what exists, which folders each person owns, and how
-to merge. Same three areas as above (A dinos, B world, C gameplay + weapons). Rules for Unreal:
-* Never re-run the kit scripts in a second copy of the project: the structs and Data Tables must exist once, or
-  Blueprints that use them break. Ask Moaz (C) to add a field or a row.
-* `.uasset` files cannot be merged: edit only your own folders, say "I take BP_X" in the team chat first, pull before
-  you open the editor, commit and push as soon as a step works.
-* Tunable numbers come from the web code through `node unreal-kit/tools/make-data.mjs` into `unreal-kit/data/*.csv`,
-  then `import_data_tables.py` refills the tables in place.
-* Claude running inside the Unreal editor (its built-in assistant with editor tools) can create Blueprints, structs,
-  Data Tables and run editor Python itself, so the node-by-node guides in `unreal-kit/blueprints/` are now specs,
-  not click lists.
+The Unreal Engine 5.9 version is a **Blueprint** project. The base and the combined project live in the repo at
+**`unreal/Dino_overdrive/`** (Git LFS for `.uasset`/`.umap`; `git lfs install` once). Each person builds their part
+in **their own copy** of that project, only in their own folders, and the parts talk only through the Blueprint
+Interfaces in `/Game/DinoRacer/Interfaces`; everything is combined at the end.
+
+* Every agent working in Unreal reads **`docs/agents/unreal-rules.md`** (folders, contracts, git, merge day), then
+  its own guide: A `docs/agents/unreal-dinos-youssef.md`, B `docs/agents/unreal-world-adham.md`,
+  C `docs/agents/unreal-gameplay-moaz.md`. Each guide has a first prompt to paste.
+* Never re-run the kit scripts or edit the shared base (`Data/`, `Input/`, `Interfaces/`): ask Moaz (C).
+* Background: `docs/handoff/2026-12-18-unreal-setup-moaz.md` (what was set up and fixed on 18 Dec).
 
 ## Asset rules (everyone)
 

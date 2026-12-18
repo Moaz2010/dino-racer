@@ -6,7 +6,7 @@ and checked inside Unreal. Everything lives under `/Game/DinoRacer`.
 ## What exists now
 | What | Where | Notes |
 |---|---|---|
-| Folders | `/Game/DinoRacer/{Blueprints,Blueprints/Hazards,Blueprints/Weapons,Data,Input,Meshes,Materials,UI,Maps,FX}` | |
+| Folders | shared base `/Game/DinoRacer/{Data,Input,Interfaces,Meshes,Materials,Maps}`, owner folders `Gameplay/` (C), `Dinos/` (A), `World/` (B) | see docs/agents/unreal-rules.md |
 | Real art | `Meshes/Dinos/dino_*` (5 skeletal meshes, 13 clips each), `Meshes/Items/{item_box,weapon_egg,weapon_meteor}`, `Meshes/Track/track_cell_*` | from `public/assets/models` |
 | Grey boxes | `Meshes/Greybox/<Kind>/gb_*` | from `unreal-kit/assets` |
 | Structs | `Data/S_Species, S_Handling, S_Hazard, S_Piece, S_Weapon, S_Rules` | made by script, not by hand |
@@ -28,30 +28,15 @@ and checked inside Unreal. Everything lives under `/Game/DinoRacer`.
   weapon stun 0.7 s, new camera (37 m up, 20 m back, FOV 45 vertical / 72.7 horizontal), AI corners 2500 / 1300.
 * `L_TestTrack`'s `LeaderCameraPreview` still uses the old 66 m camera height; BP_LeaderCamera will replace it.
 
-## Getting the project (Youssef, Adham)
-1. Install Unreal Engine **5.9** (same version, or the assets will not open) and Git LFS (`git lfs install` once).
-2. `git pull` in the dino-racer repo, then open `unreal/Dino_overdrive/Dino_overdrive.uproject`. The first open
-   compiles shaders for a few minutes. `L_TestTrack` opens by default.
-3. If your Claude runs inside the Unreal editor (built-in assistant with editor tools), it can build Blueprints and
-   materials itself: start it with "Read CLAUDE.md, STATUS.md and docs/handoff/2026-12-18-unreal-setup-moaz.md.
-   I am person A (or B)". It should stay inside your folders below.
+## How the three of us work from here
+Each person works in **their own copy** of this project, only in their own folders, through the shared Blueprint
+Interfaces, and the parts are combined at the end. Everything about it (who owns which folder, the contracts,
+setting up your copy, delivering through git, merge day, rules for Claude in the editor) is in
+**`docs/agents/unreal-rules.md`**, and each person's tasks are in `docs/agents/unreal-<part>-<name>.md`.
 
-## Working as three, then merging
-The shared base (structs, Data Tables, input, folder layout) is made **once, here**, and is now in the repo.
-Blueprints that use a struct break if each person makes their own copy (different asset IDs). So never run the kit
-scripts again in another copy of the project: pull it.
-
-Who owns which folders (only edit your own; ask before touching another):
-* **Moaz (gameplay + weapons):** `Blueprints/` (pawn, controllers, round manager, leader camera, AI),
-  `Blueprints/Weapons/`, `Input/`, `UI/`, `Data/` (structs and tables: ask Moaz to add a field).
-* **Youssef (dinos):** `Meshes/Dinos/`, animation Blueprints, `Meshes/Items/` models.
-* **Adham (world):** `Blueprints/Hazards/`, `BP_TrackBuilder`, `Materials/`, `FX/`, `Meshes/Track/`, lighting.
-`.uasset` files are binary and cannot be merged by git. Two ways to work, pick one as a team:
-* **Same project through git (preferred):** pull before opening the editor, edit only your folders, commit and push
-  as soon as a step works. If two people touched the same asset, keep one version (`git checkout --theirs` or
-  `--ours`) and redo the other change.
-* **Separate copies, merge at the end:** work in your own copy, then copy your folders into the shared project with
-  Content Browser > right click > Migrate. Only your own folders, never `Data/` or `Input/`.
+Changed after this note was first written (same day): the kit's `Blueprints/`, `UI/`, `FX/` folders were replaced
+by the owner folders `Gameplay/`, `Dinos/`, `World/`; the shared `Interfaces/` folder was added; all structs were
+rebuilt with double-precision floats (the struct tool's "float" made single precision) and the tables refilled.
 
 ## Kit scripts patched to match (re-runnable on 5.9)
 `import_assets.py` (FORWARD_FIX_YAW 90, InterchangeManager override pipeline, one folder per file, grey boxes in
