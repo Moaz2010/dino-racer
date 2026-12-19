@@ -3,6 +3,14 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: realistic water for jungle and swamp
+* `Gameplay/Materials/M_RealWater`: own water material (two panning tiling normal maps from the engine's Water plugin
+  textures, world-space so it never stretches, fresnel deep/shallow colour, low roughness for Lumen reflections). The
+  round manager's `ApplyWater` swaps the track's floor to it on Jungle and Swamp at each build start. Tried the Water
+  plugin bodies (WaterZone + Ocean): nothing rendered under the track floor, so not used. Shot: img/C-jungle-water.png.
+* Raptor "running sideways": checked in a race, the mesh forward matches the velocity within 8 degrees for all 4 dinos,
+  so the orientation is right in the race; waiting for a screenshot of where it looks wrong.
+
 ### 2026-12-19: music
 * Sound effects already existed (24 synthesized one-shots in `Gameplay/Audio`, ported from the web game). Added an
   original synthesized race music loop (`Gameplay/Audio/MUS_race_loop`, 30 s, 128 bpm, Am F C G; generator in
