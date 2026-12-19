@@ -4,6 +4,26 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19 night, task 3: front end (`Frontend/Maps/L_Frontend`)
+* Open `Frontend/Maps/L_Frontend` and press Play. Flow: title, then press-to-join character select for 4 seats
+  with a 3D turntable per seat (dino spins in its player colour, roars on lock-in), then a 3 s countdown once every
+  joined player is locked. Then it writes `SG_MatchSetup` (slot `MatchSetup`, user 0) and opens `RaceMap`.
+* Keys are the race keys. Confirm (join, lock) = shove/confirm key: K1 Q, K2 R-Shift, K3 U, K4 Num 7, pad A or X.
+  Back = item key: K1 E, K2 R-Ctrl, K3 O, K4 Num 9, pad Y, LB or B. Pick = left/right of each move set (A/D,
+  arrows, J/L, Num 4/6, stick or d-pad). Enter/Space or pad Start = start from the title; Escape = back to title.
+* Back goes one step: locked, then unlocked, then seat freed; with no seat taken it returns to the title.
+* SaveGame fields as specified: Species (4 names), Human (joined seats), Device (K1..K4 / Pad1..Pad3, empty name
+  for bot seats), WinScore 10, Walls false, RaceMap L_GameplayTest, Valid true. Bot seats get a random species.
+  WinScore, Walls, RaceMap are instance-editable on the FrontDirector actor in the map.
+* Assets: `GM_Frontend` (no pawn), `BP_FrontController` (same mapping contexts as BP_CouchController: player 0
+  owns the 4 keyboard sets, players 1-3 are Pad1-3; pad B read as a raw key since it is not in the race mapping),
+  `BP_FrontDirector` (all state), `BP_FrontTurntable`, `UI/WBP_Frontend`. Split screen forced off in the map.
+* Tested in PIE with injected keys: title, 4 keyboard players join, pick, lock, countdown, MatchSetup.sav written
+  with the right values, L_GameplayTest opened. Every Back path checked. Pads checked through the director
+  (Pad1-3 assigned to players 1-3, join/pick/lock/back); no physical pad here, so a real pad test is still open.
+  Images: img/A-frontend-title.png, A-frontend-select.png, A-frontend-countdown.png.
+* Note: the select turntables use their own stone discs; BP_DinoStand (3-step podium) is used for the results scene.
+
 ### 2026-12-19 night, tasks 1 and 2: dino readability from the race camera, per-species size
 * Readability (C's request too): M_DinoSkin, M_DinoArmor and M_DinoTextured get a "Far" pass. Past `FarStart`
   (15 m from the camera, full at 40 m) the base colour is brightened (`FarBoost` 2.2) and saturated
