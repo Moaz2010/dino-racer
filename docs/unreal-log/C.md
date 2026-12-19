@@ -3,6 +3,16 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: cameras (closer race view, smoother build view), default map, guide
+* Race camera is about 30% closer (zoom factor x0.7, still widens as the pack spreads, leader and last dino kept in
+  view). Build camera: back to the whole-course framing you liked, now with a slower smoothing (1.3) so it glides.
+  AI builders still show their card ghost and walk the hazard cursor. Shot: img/C-cameras-v3.jpg.
+* Default map is now `Frontend/Maps/L_Frontend` (title screen first).
+* New docs: `docs/PROJECT-GUIDE.md` (game, who did what, graphics technology, likely questions) and `docs/BUILD.md`.
+* Packaging attempt failed: the project counts as code based because the MultiUserClient plugin is enabled, so UAT
+  tries to compile the editor target (and the PC had under 0.5 GB free RAM with the editor open). Package with the
+  editor closed, or disable MultiUserClient (editor-only), see docs/BUILD.md.
+
 ### 2026-12-19: three race levels, build camera fixed zoom
 * Three levels (project requirement): `Gameplay/Maps/L_Race_Volcano`, `L_Race_Jungle`, `L_Race_Canyon`. Each is a copy
   of B's `World/Maps/L_Race` (BP_WorldLook sky, fog, backdrop, FX) with the round manager as game mode and the theme set
