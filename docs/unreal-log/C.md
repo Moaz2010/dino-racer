@@ -256,3 +256,8 @@ gamepads (no pad here): pads use the same InAxis / InPress path as the keyboards
 - The dresser also starts the IDA Medium Intensity music cue locally and silences the team loop. Fantasy, UI and announcer packs are not wired yet.
 - Verified: autopilot rounds on both maps, 0 errors.
 - Delivered game still uses `M_RealWater` for jungle water and our own music loop. The packs' licences must be checked before they go into the team repo.
+
+## Sat 19 Dec, wrap-up
+- Generated final music and effects (`docs/agents/audio-final.py`), wired them, and added menu music.
+- Front end: M map, R score, T AI count. Concept video map `L_Concept` (key C on the title).
+- Removed every unreferenced asset (about 4 GB), built `Submission/` (3.4 GB). The packs are now part of the project, so the project is no longer pack-free.

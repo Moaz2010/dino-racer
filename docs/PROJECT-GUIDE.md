@@ -75,3 +75,9 @@ Fab packs used for Moaz's local look test (Megascans, lava, VFX) are **not** in 
 - **Editor**: open `unreal/Dino_overdrive/Dino_overdrive.uproject` (UE 5.9), open `Frontend/Maps/L_Frontend`, Play.
   Or open any `Gameplay/Maps/L_Race_*` and press Enter (lobby) or F8 (autopilot demo with 4 bots).
 - **Packaged build**: see `docs/BUILD.md`.
+
+## Final additions (19 Dec)
+- Front-end settings on the Choose Your Dino screen: M map (Volcano, Jungle, Canyon, Random), R score target, T number of AI racers (0 to 3; one human always gets at least one AI).
+- Press C on the title screen for the concept video (`L_Concept`): the early mesh concept we did not finish, shown for the presentation.
+- Audio: our own music (menu, race, win) and effects (explosion, bump, whoosh, roar, boost, splash, hit) were synthesised with numpy (`_dsl/audio_final.py`); pickups and UI use the Interface and Item sounds pack; the male announcer calls the countdown and results.
+- Environments: three levels with real scans (Megascans), WaterPlane lake water, Stone Pine Forest trees and cliffs, world-space road materials and stone checkpoint gates.
