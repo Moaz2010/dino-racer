@@ -4,6 +4,22 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: new realistic raptor (scanned raptor model from Youssef)
+* `SK_raptor_Real` is now the "Raptor Photogrammetry test" by Nick G. Gizelis (CC-BY 4.0, a scan of an unbranded
+  plastic raptor miniature), replacing the reshaped T-Rex. The Reaper Raptor and the Indoraptor files were not used:
+  the Reaper Raptor FBX froze the editor on import twice, and the Indoraptor files are ripped game assets.
+* Built straight from the OBJ by script (no importer): the curled tail is straightened, the striding legs are
+  brought under the hips, joints placed by hand on our raptor skeleton, skin weights by distance along the surface
+  (so the touching arms and thighs do not tear). Raptor animations re-tracked; checked run, idle, attacks, win and
+  knockout with no stretched skin (img/A-real-raptor.png).
+* Texture: `Dinos/Meshes/Imported/raptor/Textures/RAPTOR_DIFFUSE_4k`, `RAPTOR_NORMAL_4k` on `MI_DinoTex_raptor_Body`.
+  The scan has white unscanned spots, so `M_DinoTextured` got an off-by-default `WhiteFix` option (on for the raptor
+  only) that paints bright colourless spots with skin colour. Other dinos are unchanged.
+* Fix in `BPC_DinoVisual.ApplyMaterials`: switching species on the same mesh (front end turntables) kept the old
+  species' material, so a raptor could show the T-Rex or Triceratops skin. Each slot is now reset first.
+* Tested in PIE on the L_Frontend turntables: raptor shows its own skin with the seat colour, roar plays
+  (img/A-real-raptor-frontend.png).
+
 ### 2026-12-19: realistic stegosaurus (all 5 dinos are realistic now)
 * There is no usable stegosaurus model, so `SK_stegosaurus_Real` is the realistic Triceratops body reshaped:
   the frill is removed (its rim tucked into the neck), the three horns are flattened into small bony bumps,
