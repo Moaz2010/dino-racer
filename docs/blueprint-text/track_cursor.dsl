@@ -1,0 +1,16 @@
+(fn `ShowHazardCursor`
+  (params (HazardType) (Cell) (Lane) (Color))
+  (returns (Allowed))
+  (if (< Cell 0)
+    (`SceneComponent.SetVisibility` :`self` (`self.Cursor`) :`bNewVisibility` false :`bPropagateToChildren` false)
+    (return false))
+  (bind ok (`KismetArrayLibrary.Array_Contains` (`self.GetHazardCells` HazardType) Cell))
+  (bind (cl cy) (`self.PointInCell` Cell 0.5))
+  (bind p (+ cl (* (`self.RightOf` cy) (* (`KismetMathLibrary.Conv_IntToDouble` Lane) (.HazardLaneOffset (break `/Game/DinoRacer/Data/S_Rules.S_Rules` (`self.Rules`)))))))
+  (bind tt (`KismetSystemLibrary.GetGameTimeInSeconds`))
+  (`SceneComponent.SetVisibility` :`self` (`self.Cursor`) :`bNewVisibility` true :`bPropagateToChildren` false)
+  (`SceneComponent.K2_SetWorldLocationAndRotation` :`self` (`self.Cursor`) :`NewLocation` (+ p (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 20.0 (* 25.0 (`KismetMathLibrary.Sin` (* tt 5.0)))))) :`NewRotation` (`KismetMathLibrary.MakeRotator` :`Yaw` (* tt 90.0)) :`bSweep` false :`bTeleport` true)
+  (bind cc (`KismetMathLibrary.SelectColor` Color (struct :`R` 1.0 :`G` 0.1 :`B` 0.1 :`A` 1.0) ok))
+  (`MeshComponent.SetVectorParameterValueOnMaterials` :`self` (`self.Cursor`) :`ParameterName` "Color" :`ParameterValue` (`KismetMathLibrary.MakeVector` (.R (break `LinearColor` cc)) (.G (break `LinearColor` cc)) (.B (break `LinearColor` cc))))
+  (return ok))
+

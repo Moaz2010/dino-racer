@@ -54,13 +54,19 @@ Three levels: Volcano, Jungle, Canyon, chosen or random.
 - Hand-written driving model: acceleration, drag, steering, shove impulses, knock-back, falling off the course, tar slow-down, boost pads.
 - Animated hazards (stomper, geyser, bumper) and a fly-over camera animation.
 
+## 4.6 User interface
+Built in UMG with our own generated art: logo on the title screen, gold/silver/bronze/iron medals on the in-race score board and the results list, weapon icons (egg bomb, tail swipe, meteor, roar) on each HUD player card, settings line on the select screen, round box, build card hand, round results, countdown numbers and a podium scene. Audio: the provided mp3 music per screen and map (N swaps to our generated set) and announcer and effect sounds.
+
+## 4.7 Match flow and cinematic
+In round 1 the 10 second countdown (matching the announcer) is combined with a camera fly-over of the track, ending on the start pose. The countdown runs on real time so it stays in sync with the narrator even if the game lags. Music keeps playing across rounds.
+
 ## 5. Screenshots
-Add 8 or more here (see `_dsl/cap/` and the editor): title screen with logo, choose-your-dino with map assets and dino pictures, build phase top view, race on each of the three maps, hazards and items, countdown with fly-over, podium. Show different camera angles and lighting.
+Add 8 or more here (see `_dsl/cap/` and the editor): title screen with logo, choose-your-dino with the settings line (map, score, AI count, walls), build phase top view, race on each of the three maps, hazards and items, countdown with fly-over, podium. Show different camera angles and lighting.
 
 ## 6. How to run the game
 Editor: install Unreal Engine 5.9, open `Dino_overdrive/Dino_overdrive.uproject`, open map `Content/DinoRacer/Frontend/Maps/L_Frontend`, press Play.
-Standalone build: see `docs/BUILD.md` (needs Visual Studio 2022 with the C++ game development workload and the Windows SDK).
-Controls: K1 WASD + Q shove + E item, K2 arrows + RShift + RCtrl, K3 IJKL + U + O, K4 numpad; gamepad stick, triggers, A shove, X item. Title: Esc exit, C concept video. Select screen: M map, R score, T AIs, G walls. Esc in a match returns to the menu.
+Standalone build: run `PACKAGE.bat` (or Platforms > Windows > Package Project) with the editor closed. It needs Visual Studio 2022 (17.14 or later) with the C++ game development workload, MSVC v14.5 build tools and the Windows 11 SDK, because the engine builds a tiny game executable even for a Blueprint project. The packaged game then runs without the engine.
+Controls: K1 WASD + Q shove + E item, K2 arrows + RShift + RCtrl, K3 IJKL + U + O, K4 numpad; gamepad stick, triggers, A shove, X item. Title: Esc exit, C concept video (1 mesh concept, 2 original concept). Select screen: M map, R score, T AIs, G walls. Esc or Backspace in a match returns to the menu.
 
 ## 7. Division of work
 | Member | Contribution |
@@ -72,4 +78,6 @@ Controls: K1 WASD + Q shove + E item, K2 arrows + RShift + RCtrl, K3 IJKL + U + 
 Contribution sheet (fill in and sign): Youssef <__>%, Adham <__>%, Moaz <__>%.
 
 ## 8. Limits and honest notes
+The Fab content packs (Megascans, Stone Pine Forest, lava and VFX, sound packs) are not in the source zip because of their licence and size; they are listed in `docs/SOURCE-README.md`.
+The unused art in `media/art prompt` is kept for reference (icons, textures, characters) but not all of it is in the game.
 Gamepads were not tested on real hardware. Some dino meshes are rough (stegosaurus plates). The unfinished 3D concept is shown as videos from the title screen (C).

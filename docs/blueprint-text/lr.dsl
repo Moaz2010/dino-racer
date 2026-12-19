@@ -1,0 +1,11 @@
+(fn `LoadResult`
+  (bind _rv (`GameplayStatics.LoadGameFromSlot` "MatchResult"))
+  (bind _sg (cast `/Game/DinoRacer/Frontend/SG_MatchResult` _rv :!pure true))
+  (set `self.ROrder` (`|MakeArray` 1 0 3 2))
+  (set `self.RSpecies` (`|MakeArray` (`KismetStringLibrary.Conv_StringToName` "trex") (`KismetStringLibrary.Conv_StringToName` "raptor") (`KismetStringLibrary.Conv_StringToName` "triceratops") (`KismetStringLibrary.Conv_StringToName` "stegosaurus")))
+  (set `self.RPoints` (`|MakeArray` 7 10 2 4))
+  (if (`KismetSystemLibrary.IsValid` _sg)
+    (if (`/Game/DinoRacer/Frontend/SG_MatchResult.Valid` _sg)
+      (set `self.ROrder` (`/Game/DinoRacer/Frontend/SG_MatchResult.Order` _sg))
+      (set `self.RSpecies` (`/Game/DinoRacer/Frontend/SG_MatchResult.Species` _sg))
+      (set `self.RPoints` (`/Game/DinoRacer/Frontend/SG_MatchResult.Points` _sg)))))

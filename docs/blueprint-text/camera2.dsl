@@ -1,0 +1,68 @@
+(fn `Place`
+  (params (DT :type "Float (double-precision)") (Snap :type Boolean) (LeadLoc :type "Vector Structure") (LeadVel :type "Vector Structure") (RoadYaw :type "Float (double-precision)") (ExtraBehind :type "Float (double-precision)") (Zoom :type "Float (double-precision)"))
+  (locals (F :type "Vector Structure") (Want :type "Vector Structure") (Loc :type "Vector Structure") (SP :type "Vector2D Structure"))
+  (bind r (break `/Game/DinoRacer/Data/S_Rules.S_Rules` (`self.R`)))
+  (bind snapnow (or Snap (not (`self.Ready`))))
+  ; heading follows the road with a lag
+  (if snapnow
+    (set `self.CamYaw` RoadYaw)
+    (set `self.Extra` ExtraBehind)
+    (set `self.Bias` 0.0)
+    (set `self.ZoomS` Zoom)
+    (else
+      (bind diff (`KismetMathLibrary.NormalizeAxis` (- RoadYaw (`self.CamYaw`))))
+      (set `self.CamYaw` (+ (`self.CamYaw`) (* diff (- 1.0 (`KismetMathLibrary.Exp` (* (- 0.0 (.CamTurnLag r)) DT))))))
+      (set `self.Extra` (+ (`self.Extra`) (* (- ExtraBehind (`self.Extra`)) (- 1.0 (`KismetMathLibrary.Exp` (* -2.0 DT))))))
+      (set `self.ZoomS` (+ (`self.ZoomS`) (* (- Zoom (`self.ZoomS`)) (- 1.0 (`KismetMathLibrary.Exp` (* -1.5 DT))))))))
+  (set `local.F` (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.DegCos` (`self.CamYaw`)) (`KismetMathLibrary.DegSin` (`self.CamYaw`)) 0.0))
+  ; aim a little behind the leader (room for the pack) plus a touch of its velocity; lean back when the pack stretches
+  (set `local.Want` (- (+ (`KismetMathLibrary.MakeVector` (.x LeadLoc) (.y LeadLoc) 0.0) (* (`KismetMathLibrary.MakeVector` (.x LeadVel) (.y LeadVel) 0.0) (.CamLead r))) (* (`local.F`) (- (+ 600.0 (`self.Extra`)) (`self.Bias`)))))
+  (if snapnow
+    (set `self.Target` (`local.Want`))
+    (set `self.Ready` true)
+    (else
+      (set `self.Target` (`KismetMathLibrary.VLerp` (`self.Target`) (`local.Want`) (- 1.0 (`KismetMathLibrary.Exp` (* (- 0.0 (.CamFollow r)) DT)))))))
+  (set `local.Loc` (+ (- (`self.Target`) (* (`local.F`) (* (.CamBack r) (`self.ZoomS`)))) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (.CamHeight r) (`self.ZoomS`)))))
+  (bind shake (`KismetMathLibrary.MakeVector` (* (`KismetMathLibrary.RandomFloatInRange` -1.0 1.0) (`self.Shake`)) (* (`KismetMathLibrary.RandomFloatInRange` -1.0 1.0) (`self.Shake`)) (* (`KismetMathLibrary.RandomFloatInRange` -1.0 1.0) (`self.Shake`))))
+  (set `self.Shake` (`KismetMathLibrary.FInterpTo` (`self.Shake`) 0.0 DT 6.0))
+  (`Actor.K2_SetActorLocationAndRotation` self (+ (`local.Loc`) shake) (`KismetMathLibrary.FindLookAtRotation` (`local.Loc`) (`self.Target`)) false false)
+  (`CameraComponent.SetFieldOfView` :`self` (`self.Cam`) :`InFieldOfView` (+ (.CamFOVHorizontal r) (`self.FovPunch`)))
+  (set `self.FovPunch` (`KismetMathLibrary.FInterpTo` (`self.FovPunch`) 0.0 DT 4.0))
+  ; keep the leader at least ~20% below the top edge: build up a forward bias while it climbs too high
+  (if (not snapnow)
+    (bind pc (`GameplayStatics.GetPlayerController` 0))
+    (bind (sp ok) (`GameplayStatics.ProjectWorldToScreen` :`Player` pc :`WorldPosition` LeadLoc :`bPlayerViewportRelative` false))
+    (bind vs (`WidgetLayoutLibrary.GetViewportSize`))
+    (bind (sx sy) (`KismetMathLibrary.BreakVector2D` sp))
+    (bind (vx vy) (`KismetMathLibrary.BreakVector2D` vs))
+    (bind ny (- 1.0 (/ (* 2.0 sy) (`KismetMathLibrary.FMax` vy 1.0))))
+    (if (and ok (> ny 0.6))
+      (set `self.Bias` (`KismetMathLibrary.FMin` 2000.0 (+ (`self.Bias`) (* (* (- ny 0.6) 9000.0) DT))))
+      (else
+        (set `self.Bias` (* (`self.Bias`) (`KismetMathLibrary.Exp` (* -0.8 DT))))))))
+
+(fn `PlaceBuild`
+  (params (DT :type "Float (double-precision)") (Pts :type "Array of Vector Structure") (From :type Integer) (Extra :type "Vector Structure") (Pad :type "Float (double-precision)") (MinH :type "Float (double-precision)"))
+  (locals (Mn :type "Vector Structure") (Mx :type "Vector Structure") (Look :type "Vector Structure") (Want :type "Vector Structure") (H :type "Float (double-precision)"))
+  (set `local.Mn` Extra)
+  (set `local.Mx` Extra)
+  (bind n (`KismetArrayLibrary.Array_Length` Pts))
+  (for i (range (`KismetMathLibrary.Clamp` From 0 n) n)
+    (bind p (`|GetArrayItem` Pts i))
+    (set `local.Mn` (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMin` (.x (`local.Mn`)) (.x p)) (`KismetMathLibrary.FMin` (.y (`local.Mn`)) (.y p)) 0.0))
+    (set `local.Mx` (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMax` (.x (`local.Mx`)) (.x p)) (`KismetMathLibrary.FMax` (.y (`local.Mx`)) (.y p)) 0.0)))
+  (bind d (+ (- (.x (`local.Mx`)) (.x (`local.Mn`))) Pad))
+  (bind w (+ (- (.y (`local.Mx`)) (.y (`local.Mn`))) Pad))
+  (bind vs (`WidgetLayoutLibrary.GetViewportSize`))
+  (bind (vx vy) (`KismetMathLibrary.BreakVector2D` vs))
+  (bind aspect (/ (`KismetMathLibrary.FMax` vx 1.0) (`KismetMathLibrary.FMax` vy 1.0)))
+  ; vertical fov 45 (tan 22.5 = 0.4142); the card panel covers the bottom of the screen: frame the course in the top 70%
+  (set `local.H` (`KismetMathLibrary.FMax` MinH (`KismetMathLibrary.FMax` (/ (* d 0.5) (* 0.4142 0.7)) (/ (/ (* w 0.5) (* 0.4142 aspect)) 0.92))))
+  (set `local.Look` (`KismetMathLibrary.MakeVector` (- (* (+ (.x (`local.Mn`)) (.x (`local.Mx`))) 0.5) (* (* d 0.5) 0.32)) (* (+ (.y (`local.Mn`)) (.y (`local.Mx`))) 0.5) 0.0))
+  (set `local.Want` (+ (`local.Look`) (`KismetMathLibrary.MakeVector` (* (`local.H`) -0.12) 0.0 (`local.H`))))
+  (bind k (- 1.0 (`KismetMathLibrary.Exp` (* -1.3 DT))))
+  (bind loc (`KismetMathLibrary.VLerp` (`self.K2_GetActorLocation`) (`local.Want`) k))
+  (set `self.BuildLook` (`KismetMathLibrary.VLerp` (`self.BuildLook`) (`local.Look`) k))
+  (`Actor.K2_SetActorLocationAndRotation` self loc (`KismetMathLibrary.FindLookAtRotation` loc (`self.BuildLook`)) false false)
+  (`CameraComponent.SetFieldOfView` :`self` (`self.Cam`) :`InFieldOfView` (.CamFOVHorizontal (break `/Game/DinoRacer/Data/S_Rules.S_Rules` (`self.R`))))
+  (set `self.Ready` false))

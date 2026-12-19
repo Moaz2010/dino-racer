@@ -7,8 +7,8 @@ Speaker is Moaz for gameplay; split the graphics part between Youssef (dinos) an
 
 ## Live demo script (3 min)
 1. Title screen: logo, Esc exit, C concept video (show 5 seconds of the unfinished 3D concept).
-2. Choose your dino: press M, the three prop pictures change with the map. Show T (AI count), R (score), G (walls). Join, pick a dino: its picture appears on the card.
-3. Start: the cinematic fly-over along the track, the announcer counts 10 to 1, the camera settles behind the leader. (Only in round 1.)
+2. Choose your dino: show the settings line. Press M (map), R (score), T (AI count), G (walls). Join and pick a dino.
+3. Start: the fly-over along the track while the announcer counts 10 to 1 (the on-screen counter follows real time so it stays in sync), the camera settles on the start pose. Only in round 1. Music then keeps playing across rounds.
 4. Build phase: the camera frames the course, you pick a road or hazard card.
 5. Race: shove, item box, checkpoint, someone falls off, round points.
 6. Scores, then podium with medals. Esc goes back to the menu.
@@ -23,7 +23,7 @@ Speaker is Moaz for gameplay; split the graphics part between Youssef (dinos) an
 - **Data driven balance.** Speeds, camera and scoring sit in data tables, so tuning needs no Blueprint changes.
 
 ## The UI (1 min)
-All the UI art was generated from our own prompts. In the game you can see: the logo on the title screen, prop pictures for the selected map (volcano crystals, meteor and geyser; jungle tree, log and tar pit; canyon pillar, paving and crate), a portrait of each dino on its player card, and the gold, silver, bronze and iron medals in the results list. The item icons (egg bomb, tail swipe) and the checkered flag are imported in `Frontend/UI/Art` but not yet on the HUD; say so if asked. Screens are built in UMG: title, choose your dino, HUD (round box, score board, player cards with place badges, build banner, card hand), results and podium.
+All the UI art was generated from our own prompts. In the game you can see: the logo on the title screen, the medals (gold, silver, bronze, iron) on the in-race score board and the results list, and a weapon icon on each player card (egg bomb, tail swipe, meteor, roar). The other generated art (textures, characters, icons) is in `media/art prompt` but not all used; say so if asked. Screens are built in UMG: title, choose your dino, HUD (round box, score board, player cards with place badges, build banner, card hand), results and podium.
 
 ## Graphics techniques (2 min, say these words)
 Lumen global illumination and reflections, Virtual Shadow Maps, emissive lava, PBR materials with normal maps and roughness, world-space tiling materials so road pieces join, Niagara particles, skeletal animation with an IK retargeter, procedural track built with Geometry Script, perspective camera with look-at and bounds-based framing, post process per theme.
@@ -34,7 +34,8 @@ Youssef did dinos, animation and the front end. Adham did the track builder, wor
 ## Honest points (be ready)
 - Blueprints were authored through the editor's AI tools; we can still explain every node. Read the round manager state machine and the camera `Place` function before the exam.
 - Gamepads were not tested on hardware. Concept video is a prototype we did not finish.
-- No standalone .exe unless packaged on a PC with Visual Studio and the Windows SDK.
+- A standalone .exe is made with `PACKAGE.bat` on a PC with Visual Studio (MSVC 14.5, Windows SDK). The engine builds a small game executable even for Blueprint projects. We found the ApexDestruction plugin made the project count as code based, so we removed it.
+- Source: the Blueprint assets in `Content/DinoRacer`, plus readable text exports of the Blueprint logic in `docs/blueprint-text/`.
 
 ## Likely TA questions with short answers
 - *How does the camera follow?* Target is the leader position plus a bit of velocity, behind it by the road heading; heading is smoothed with an exponential lag `1 - exp(-k dt)`; zoom grows with pack spread; position = target - forward * back distance + up * height; rotation = look-at to the target.
