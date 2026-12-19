@@ -4,6 +4,20 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: realistic pteranodon and raptor
+* Pteranodon: the downloaded rigged pteranodon (dinomaster, CC-BY 4.0) was sculpted mid-flight. Its own skin
+  weights were used to swing the legs down under the body (feet flat); the spread wings already match our rest
+  pose. Scaled to our wingspan, our joints placed inside it from its own bones, own skeleton
+  `SKEL_pteranodon_Real`, animations copied and re-tracked like the T-Rex (`Dinos/Anim/pteranodon_real/`).
+  Standing, it rests on its folded wings like a real pterosaur (img/A-real-pteranodon.png).
+* Raptor: there is no usable raptor model, so `SK_raptor_Real` is the realistic T-Rex body reshaped into a
+  dromaeosaur: legs 1.5x longer, slimmer body (0.8), longer raised neck, head 0.55 to 0.65 of the T-Rex head,
+  longer tail. Every T-Rex bone is moved, turned and stretched onto designed raptor joints, stretching only
+  between joints so nothing tears. Own skeleton, raptor animations re-tracked (img/A-real-raptor.png).
+* BPC_DinoVisual now uses Real meshes for 4 of 5 species (trex, triceratops, pteranodon, raptor).
+  Stegosaurus stays HD armored for now (its downloaded model is not usable, see the 19 Dec entry).
+* Credits added to CREDITS.md. Tested in PIE: idle and roar play on both.
+
 ### 2026-12-19 night: REPORT (overnight tasks 1 to 5 all done)
 * 1 Readability from the race camera: done ("Far" pass in the dino materials, details below).
 * 2 Per-species display size: done (`BPC_DinoVisual.DisplayScales`, trex 2.04 to raptor 1.4, collision untouched).

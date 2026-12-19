@@ -22,6 +22,8 @@ Used by the realistic racers in `unreal/Dino_overdrive/Content/DinoRacer/Dinos/M
 |---|---|---|---|---|---|
 | `Dinos/Meshes/Real/SK_trex_Real`, `Dinos/Meshes/Imported/trex/Textures/*` | Realistic T-Rex body and textures | https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449 | mschanz | CC-BY 4.0 | Borrowed |
 | `Dinos/Meshes/Real/SK_triceratops_Real`, `Dinos/Meshes/Imported/triceratops/*` | Realistic Triceratops body and textures | https://sketchfab.com/3d-models/triceratops-909bf645de1746829ab19acd1ae31767 | D.art | CC-BY-NC 4.0 (non-commercial only: replace before any commercial release) | Borrowed |
+| `Dinos/Meshes/Real/SK_pteranodon_Real`, `Dinos/Meshes/Imported/pteranodon/*` | Realistic Pteranodon body and texture (legs re-posed to stand) | https://sketchfab.com/3d-models/rigged-pteranodon-7ac0605fbfd9464782194c437cd12833 | dinomaster | CC-BY 4.0 | Borrowed |
+| `Dinos/Meshes/Real/SK_raptor_Real` | Raptor body made by reshaping the Tyrant King T-Rex mesh above (longer legs and tail, slimmer body, smaller head); its textures | https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449 | mschanz (adapted by us) | CC-BY 4.0 | Borrowed, adapted |
 
 ## Code libraries
 
