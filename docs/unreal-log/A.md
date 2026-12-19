@@ -4,6 +4,42 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19 night: REPORT (overnight tasks 1 to 5 all done)
+* 1 Readability from the race camera: done ("Far" pass in the dino materials, details below).
+* 2 Per-species display size: done (`BPC_DinoVisual.DisplayScales`, trex 2.04 to raptor 1.4, collision untouched).
+* 3 Front end: done, `Frontend/Maps/L_Frontend` (title, join, select with turntables, countdown, writes
+  SG_MatchSetup, opens the race). Tested in PIE with keyboard sets K1-K4; pads tested through the director only.
+* 4 Results scene: done, `Frontend/Maps/L_Podium` + `Frontend/SG_MatchResult` (fields in "Requests for A/B/C").
+* 5 Style kit: done, `Frontend/UI/` (BFL_DinoStyle, WBP_Panel, WBP_Prompt), request for C below.
+* Open: a real gamepad test (no pad here), and C has to write SG_MatchResult and open L_Podium after the match.
+* Incident: the editor restarted once during task 4 before two new assets were saved; I checked everything on
+  disk, rebuilt the lost podium director and the "?Select" change, and retested. Nothing delivered was lost.
+
+### 2026-12-19 night, task 4: results / podium scene (`Frontend/Maps/L_Podium`)
+* Open `Frontend/Maps/L_Podium` and press Play. It reads `SG_MatchResult` (slot `MatchResult`, user 0). Top 3
+  stand on BP_DinoStand (1st in the middle) in their player colours, facing the camera; the winner plays the win
+  animation (loops). Big "P# WINS!" in the winner colour, a standings list (place, player, dino, points) top
+  left, buttons REMATCH / CHANGE DINOS / QUIT at the bottom.
+* Controls are the front-end ones (same controller): left / right moves the choice, Confirm selects.
+  Rematch = OpenLevel the RaceMap from SG_MatchSetup (same setup, still Valid). Change dinos = opens L_Frontend
+  with `?Select`: straight to character select with the same players and their last picks (tested).
+  Quit = QuitGame.
+* Without a valid MatchResult it shows a demo order, so the map can be opened on its own.
+* Assets: `SG_MatchResult`, `BP_PodiumDirector` (child of BP_FrontDirector), `UI/WBP_Podium`.
+  Image: img/A-podium.png.
+
+### 2026-12-19 night, task 5: style kit (`Frontend/UI/`)
+* Font: Roboto (engine font `/Engine/EngineFonts/Roboto`), Bold for titles and labels, Regular for hints.
+* `BFL_DinoStyle` (function library, usable from any Blueprint or widget):
+  `PlayerColor(Index)` seat colours from DT_Rules (red, blue, amber, green);
+  `Token(Name)` colours: Bg, Panel, PanelHi, Text, TextDim, Accent (lava orange), Good, Bad, Ink;
+  `Font(Size, Bold)` Roboto SlateFontInfo; `SpeciesLabel(Species)` display name ("T-REX", "RAPTOR", ...).
+* `WBP_Panel`: rounded panel (Border, 14 px radius) with a named slot `Content`, `Color` to tint it.
+* `WBP_Prompt`: button prompt icon. Keyboard = light keycap with the key letter (`Label`), pad = round face
+  button in the Xbox colours (`Pad` true, `PadButton` A, B, X or Y). All exposed on spawn.
+* Rounded brushes: Border background, draw as Rounded Box, fixed radius 12 to 20, optional 3 px outline in the
+  player colour (as on the select cards). Used by WBP_Frontend and WBP_Podium.
+
 ### 2026-12-19 night, task 3: front end (`Frontend/Maps/L_Frontend`)
 * Open `Frontend/Maps/L_Frontend` and press Play. Flow: title, then press-to-join character select for 4 seats
   with a 3D turntable per seat (dino spins in its player colour, roars on lock-in), then a 3 s countdown once every
@@ -153,6 +189,15 @@ F glide, N normal, G ghost, B bump, M auto on/off, C camera.
 - `PlayAction('win')` and `PlayAction('knockout')` latch a looping win / held knockout pose until `SetStatus('Normal')` (like the web animator's priorities). Sinking / Out ignore shove, attack and hit. A hit still playing is not cut by a shove or attack.
 
 ## Requests for A/B/C
+- C (Moaz), results: after the match, fill `/Game/DinoRacer/Frontend/SG_MatchResult` and
+  SaveGameToSlot "MatchResult" user 0, then OpenLevel `/Game/DinoRacer/Frontend/Maps/L_Podium`. Fields, all per
+  seat 0..3 unless noted: `Order` (Array Int: seat numbers by finishing place, winner first), `Species` (Array
+  Name), `Points` (Array Int), `Human` (Array Bool), `Device` (Array Name, K1..K4 / Pad1..Pad3), `Valid` (Bool,
+  set true). The podium leaves SG_MatchSetup as it is, so Rematch replays the same setup.
+- C (Moaz), front end: `Frontend/Maps/L_Frontend` writes SG_MatchSetup as specified. Bot seats: Human false,
+  Device empty name, random species. Player controllers 1-3 are created by the front end the same way as the race.
+- C (Moaz), HUD style kit: please build the HUD from `Frontend/UI/` (BFL_DinoStyle PlayerColor / Token / Font,
+  WBP_Panel for boxes, WBP_Prompt for key and pad prompts) so the menus and the HUD match. Details in the task 5 entry.
 - B / C: the egg projectile is about 1 m tall at scale 1 and is small from 37 m; scale 1.5 to 2 on the projectile actor would read better (your call, I did not change the mesh).
 - C (Moaz): BP_DinoPawn needs a Scene `Visual` > Skeletal Mesh tagged `DinoMesh` (as in `Dinos/Stubs/BP_DinoTestPawn`), and the BPC_DinoVisual component; call `SetMotion` every frame. Leave the DinoMesh scale at 1 (see display scale above).
 
