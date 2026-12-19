@@ -3,6 +3,17 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: three race levels, build camera fixed zoom
+* Three levels (project requirement): `Gameplay/Maps/L_Race_Volcano`, `L_Race_Jungle`, `L_Race_Canyon`. Each is a copy
+  of B's `World/Maps/L_Race` (BP_WorldLook sky, fog, backdrop, FX) with the round manager as game mode and the theme set
+  in the track builder. The round manager picks the theme from the level name at BeginPlay (Swamp also works for a 4th
+  level). Lobby key B still switches the world inside a level. Tested: autopilot in all 3, 0 errors (img/C-3-levels.jpg).
+* If `SG_MatchSetup.RaceMap` names one of the `L_Race_*` levels, the round manager opens that level first, then
+  starts. **Request for A:** add a map picker (Volcano, Jungle, Canyon) to the select screen and write RaceMap as
+  `L_Race_Volcano`, `L_Race_Jungle` or `L_Race_Canyon` (today it writes L_GameplayTest, which has no world look).
+* Build camera: constant zoom per mode and always centred on the thing being placed (the end of the course where the
+  ghost piece goes, or the hazard cursor), so it no longer zooms in and out (img/C-buildcam-fixed.jpg).
+
 ### 2026-12-19: choose the winning score in the lobby
 * New `WinTarget` on the round manager (5, 10, 15 or 20; key R in the lobby, shown as "First to N (R)"; the world is
   still key B). The match and the score bars use it. If a valid `SG_MatchSetup` has `WinScore` > 0 it is used instead,
