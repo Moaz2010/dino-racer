@@ -4,6 +4,28 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: realistic T-Rex and triceratops from Youssef's downloaded models
+* Youssef downloaded Sketchfab models. Licence check: used **Tyrant King T-Rex** (mschanz, CC-BY 4.0) and
+  **Triceratops** (D.art, CC-BY-NC 4.0, non-commercial only: fine for the school demo, replace before any sale).
+  Credited in CREDITS.md. Not used: the stego (texture names and a "credit to" note point to a ripped game asset),
+  the Indoraptor / film T-Rex / spino / gorgosaurus (film IP), and the rigged pteranodon (see below). No raptor model.
+* New `Dinos/Meshes/Real/SK_trex_Real`, `SK_triceratops_Real`, each on its own skeleton (`SKEL_<sp>_Real`, same
+  bone names as ours): the realistic body is scaled to our dino, our joints are moved inside it (quadruped legs
+  found by splitting front and hind feet), and skin weights come from our skinned body reshaped onto those joints.
+* Animations: copies of ABP, montages and sequences in `Dinos/Anim/trex_real/` and `triceratops_real/` (suffix
+  `_Real`), made with the IK Retargeter batch, then every track rewritten exactly: rotations from our animation,
+  bone lengths from the new mesh, hip motion scaled by hip height. The engine IK retarget alone mangled the legs.
+* `Dinos/Materials/M_DinoTextured` (+ `MI_DinoTex_<sp>_Body/Eye`): the authors' textures (colour, normal, gloss)
+  with the same FX contract as M_Dino (Flash, Ghost, GhostColor, Color). The body slot is named `accent` so
+  BPC_DinoVisual tints it lightly with the player colour (`TintAmount` 0.22).
+* BPC_DinoVisual: Meshes, AnimClasses and Montages for trex and triceratops now point to the Real assets; the
+  other three species keep their HD armored meshes. Rebuild scripts are local (Saved/AScripts).
+* Pteranodon not converted: that model is sculpted mid-flight (wings locked flat, legs trailing) so our standing
+  run and attack animations cannot drive it without a new rig and new clips. It stays HD armored.
+* Tested in PIE with BP_DinoTestPawn: idle, roar and attack montages play cleanly on both (img/A-real-trex-roar.png,
+  A-real-triceratops-attack.png). Lineup map re-saved with both (img/A-real-lineup.png). Unused imported parts
+  deleted; source files stay local in Dino_overdrive/SourceArt (not in git).
+
 ### 2026-12-19: dinos on the track, sized to the track (`Dinos/Maps/L_DinoTrackLineup`)
 * New level in my folder, a copy of L_TestTrack (the shared L_TestTrack itself is not changed or delivered) with the 5
   armored dinos (SkeletalMeshActors, HD mesh + ABP, idle) side by side on the start line, sized to the 12 m road while
