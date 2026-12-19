@@ -3,6 +3,13 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: music
+* Sound effects already existed (24 synthesized one-shots in `Gameplay/Audio`, ported from the web game). Added an
+  original synthesized race music loop (`Gameplay/Audio/MUS_race_loop`, 30 s, 128 bpm, Am F C G; generator in
+  `docs/agents/music-synth.py`, no downloads, no licence issue). Started by the round manager at BeginPlay at low
+  volume; the mute key (M) silences it. Tested: playing, mute sets the volume to 0.
+* Disabled the unused editor-only MultiUserClient plugin in the .uproject (needed for packaging). Not packaged yet on purpose.
+
 ### 2026-12-19: cameras (closer race view, smoother build view), default map, guide
 * Race camera is about 30% closer (zoom factor x0.7, still widens as the pack spreads, leader and last dino kept in
   view). Build camera: back to the whole-course framing you liked, now with a slower smoothing (1.3) so it glides.
