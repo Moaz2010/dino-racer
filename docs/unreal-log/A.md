@@ -4,6 +4,16 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19 night, tasks 1 and 2: dino readability from the race camera, per-species size
+* Readability (C's request too): M_DinoSkin, M_DinoArmor and M_DinoTextured get a "Far" pass. Past `FarStart`
+  (15 m from the camera, full at 40 m) the base colour is brightened (`FarBoost` 2.2) and saturated
+  (`FarSaturation` 1.5), and a fresnel rim in the player colour fades in (`FarRim` 2, uses GhostColor which
+  BPC already sets). Up close (showroom, podium) nothing changes. Tested from 37 m up at the race camera angle:
+  species and the 4 player colours read clearly (img/A-readability-race-cam.png).
+* Size: new `BPC_DinoVisual.DisplayScales` (Name to Float), used by SetupDino, falls back to DisplayScale 1.7.
+  Values: trex 2.04, triceratops 1.9, stegosaurus 1.85, pteranodon 1.5, raptor 1.4 (all within +-20% of 1.7).
+  Visual only: the mesh component scale; the pawn collision is not touched. Checked in PIE on 5 test pawns.
+
 ### 2026-12-19: realistic T-Rex and triceratops from Youssef's downloaded models
 * Youssef downloaded Sketchfab models. Licence check: used **Tyrant King T-Rex** (mschanz, CC-BY 4.0) and
   **Triceratops** (D.art, CC-BY-NC 4.0, non-commercial only: fine for the school demo, replace before any sale).
