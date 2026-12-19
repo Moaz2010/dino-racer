@@ -4,6 +4,23 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: mech armor on the realistic dinos (Youssef asked: "make armors for the dinos")
+* Each `Dinos/Meshes/Real/SK_<species>_Real` now has a third material slot `armor` (`MI_DinoArmor`, the worn
+  gunmetal material from the HD dinos): back pack with two thrusters and glowing nozzles, shoulder plates, helmet
+  with visor lines, thigh plates, tail plate. Every piece is bound rigidly to its bone, so it moves with all the
+  animations. About 250 to 420 extra triangles per dino.
+* Pieces are seated on the real skin (height and tilt measured from the body), not floating boxes.
+  Stegosaurus: side pods instead of the back pack (its plates fill the back). Triceratops: no helmet (the frill is
+  its armor). Pteranodon: back pack only (its chest and legs run into the wings).
+* Glow strips light up in the player colour (the armor material reads GhostColor, which BPC_DinoVisual sets on
+  every slot), so no Blueprint change.
+* Script `Saved/AScripts/real_armor.py` (re-runnable: it removes the old armor first, refuses an empty mesh and never
+  saves a failed write). One failed write during development emptied SK_raptor_Real in memory; restored from git.
+* Tested in PIE on the L_Frontend turntables: armor follows idle and roar, glow takes the seat colour
+  (img/A-real-armor-frontend.png, A-real-armor-trex.png, A-real-armor-raptor.png, A-real-armor-triceratops.png).
+* Known, older: SK_triceratops_Real and SK_stegosaurus_Real name their body slot `Body`, not `accent`, so their skin
+  does not take the seat tint (the armor glow does). Raptor textures set to 2048 and never streamed.
+
 ### 2026-12-19: new realistic raptor (scanned raptor model from Youssef)
 * `SK_raptor_Real` is now the "Raptor Photogrammetry test" by Nick G. Gizelis (CC-BY 4.0, a scan of an unbranded
   plastic raptor miniature), replacing the reshaped T-Rex. The Reaper Raptor and the Indoraptor files were not used:
