@@ -3,6 +3,24 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: merged A and B, checkpoint gates, front-end flow (tasks 4 and 5)
+* Merged everything A and B pushed overnight into my project (all 5 realistic dinos, front end, podium, world, FX).
+* Checkpoints now spawn B's `World/Props/BP_CheckpointGate` (SetIndex when spawned, SetPassed(true) when the pack
+  passes it) instead of my orange gate. Same rules: every 60 m, group respawn at the last one after a wipe.
+* Flow: the round manager reads `SG_MatchSetup` at BeginPlay (new fn `LoadSetup`): if a valid setup exists it fills
+  the seats (Human false = AI bot) and starts the match with no lobby. With no setup it shows my lobby as before.
+  After the match (`Final`, after 5 s or on confirm) `SaveResult` fills `SG_MatchResult` (Order by score, Species,
+  Points, Human, Device) and opens `Frontend/Maps/L_Podium`. Tested: setup read, round played, podium opened.
+  Note: a Valid setup left in the save slot also skips the lobby when pressing Play on L_GameplayTest; delete
+  `Saved/SaveGames/MatchSetup.sav` to get my lobby back.
+* **Change in B's file (needed): `World/BP_TrackBuilder`**. `DrawHand` crashed the build phase with "infinite loop
+  detected" in IsFree/RoomAfter (the flood fill looks 2 pieces ahead for all hand pieces, over the engine's 1M loop
+  limit with my round manager). I set the look-ahead in `DrawHand` from 2 to 1 and `FloodCap` from 200 to 80. B: if
+  you rework this, keep each hand draw well under 1M loop iterations.
+* Noted for A: the podium map logs "Failed to Create Player" errors (the race already created players 1-3);
+  `Dinos/Materials/MI_Item_Box` warns about a missing Nanite usage flag.
+* Not done: builder spotlight, race camera polish (task 3), pad test with a real controller (task 6).
+
 ### 2026-12-19: dynamic build camera (task 2 of the C prompt)
 * Each build turn opens on the whole course (about 1 s), then the camera zooms on what the builder is doing: while
   choosing a card it frames the course end plus the ghost piece; while placing a hazard it follows the cursor cell
@@ -41,7 +59,7 @@ Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map
   cursor) and pads map to players 1-4; not yet tested with a physical pad (task 6 of the C prompt).
 
 ## Next session (where to continue)
-Follow the C prompt in `docs/agents/overnight-2026-12-19.md`. Tasks 1 (HUD v2) and 2 (build camera) are done; continue with task 3. Local notes and DSL
+Follow the C prompt in `docs/agents/overnight-2026-12-19.md`. Tasks 1, 2, 4 and 5 are done (HUD v2, build camera, gates, front-end flow); left: task 3 (race camera polish), 6 (real pad test). Local notes and DSL
 sources: `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/CONTINUE.md`.
 
 ### 2026-12-19: A's HD dinos checked in a match, FX ring warning fixed
