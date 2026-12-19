@@ -12,7 +12,68 @@ four weapons (Egg Bomb, Tail Swipe, Roar Wave, Speed Meteor).
 **Team:** Youssef Maged (A, dinos and animation), Adham Ahmed Atia (B, world and graphics), Moaz Hassan
 El-Garawany (C, gameplay and integration). Each person has a guide in `docs/agents/`.
 
-## Run it
+## Unreal Engine version: Dino Overdrive (course submission)
+
+The same game rebuilt in **Unreal Engine 5.9, Blueprint only** (no C++), in `unreal/Dino_overdrive/`.
+The web version below is the original prototype.
+
+### What you need
+- Windows 10/11 with a DirectX 12 GPU, about 16 GB RAM.
+- Unreal Engine **5.9** (Epic Games Launcher).
+- Git and **Git LFS** (the `.uasset` and `.umap` files are stored with LFS).
+- To make a standalone game: Visual Studio 2022 (17.14 or later) with *Game development with C++*, *MSVC v14.5 build tools* and *Windows 11 SDK*.
+
+### Run it in the editor (step by step)
+1. Install Git LFS once: `git lfs install`.
+2. Clone: `git clone https://github.com/Moaz2010/dino-racer.git`, then inside the folder run `git lfs pull`.
+   (If you skip this, assets are empty pointer files and the editor will report corrupt packages.)
+3. Open `unreal/Dino_overdrive/Dino_overdrive.uproject` with Unreal Engine 5.9. If it asks to rebuild modules, say yes (the project has no code, so it is quick).
+4. In the Content Browser open `DinoRacer/Frontend/Maps/L_Frontend`.
+5. Press **Play** (Selected Viewport).
+6. On the title screen press **Q** (keyboard 1) or **A** (gamepad) to join. Pick a dino with left/right and confirm. Press start when everybody is ready.
+
+### Menu and game controls
+| Where | Keys |
+|---|---|
+| Title | Q or A start, **Esc** exit game, **C** concept videos (1 mesh concept, 2 original concept, Esc back) |
+| Choose your dino | **M** map (Volcano, Jungle, Canyon, Random), **R** score to win (5/10/15/20), **T** number of AI racers, **G** walls on/off, **N** music set (provided or generated) |
+| Keyboard 1 | WASD move, Q shove, E item |
+| Keyboard 2 | arrows, RShift shove, RCtrl item |
+| Keyboard 3 | IJKL, U shove, O item |
+| Keyboard 4 | numpad 8456, 7 shove, 9 item |
+| Gamepad | stick steer, triggers accelerate and brake, A shove, X item |
+| In a match | **Esc** or **Backspace** back to the main menu, F8 autopilot demo (4 bots) |
+
+How a match works: each round has a **build** phase (pick road and hazard cards) and a **race** phase (item boxes, shoves, checkpoints).
+Round winner +3, runner-up +1, first to the target score wins, then the podium. Round 1 starts with a camera fly-over and a 10 to 1 countdown.
+
+### The Fab content is not in the repo
+Big third-party packs are not stored in git (licence and size). Without them the **menus, HUD, gameplay, bots and podium work**, but the three race maps show missing scenery (trees, rocks, lava, water meshes and some materials). To see the maps exactly as presented:
+- ask the team for the full project copy (about 6 GB), or
+- download these from Fab into the project `Content/` folder: Quixel Megascans (rocks, ground), Stone Pine Forest, lava and VFX packs, WaterPlane content, Paragon announcer sounds, Interface and Item Sounds, music packs. The full list is in `docs/SOURCE-README.md`.
+
+### Make a standalone game (no engine needed to play it)
+1. Close the Unreal editor and install the Visual Studio parts listed above.
+2. Run `unreal/Dino_overdrive/PACKAGE.bat` (edit the `ENGINE` path at the top if UE 5.9 is installed elsewhere), or in the editor use *Platforms > Windows > Package Project*.
+3. The game is written to the `Build/Windows` folder next to the project. Run the `.exe` inside.
+4. Details and known problems (compiler, SDK, plugins): `docs/BUILD.md`.
+
+### Where to look (for the code review)
+- Blueprints: `unreal/Dino_overdrive/Content/DinoRacer/` (`Gameplay/BP_RoundManager` is the match state machine, `Gameplay/BP_LeaderCamera` the cameras, `Gameplay/BP_DinoPawn` driving and shoving, `Frontend/` the menus and podium, `Dinos/` meshes and animation, `World/` track builder).
+- Readable text versions of the Blueprint logic: `docs/blueprint-text/` (for example `rm_core.src`, `camera2.dsl`, `frontdir.dsl`).
+- Documents: `docs/REPORT.md`, `docs/PROJECT-GUIDE.md`, `docs/SPEECH.md`, `docs/BUILD.md`, work logs in `docs/unreal-log/`.
+
+### Troubleshooting
+- *Editor says packages are corrupt or assets are tiny*: run `git lfs pull`.
+- *Race map has grey or missing scenery*: the Fab packs are missing, see above.
+- *Concept video is black*: close and reopen the editor once so the Windows Media plugin loads, then press C on the title screen.
+- *Play starts on a race map*: Play starts the open level, so open `L_Frontend` first.
+
+---
+
+## Web version (original prototype)
+
+### Run the web version
 
 You need Node.js 20 or newer.
 
