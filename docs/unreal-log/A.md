@@ -4,6 +4,20 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
 
 ## Report (latest on top)
 
+### 2026-12-19: realistic stegosaurus (all 5 dinos are realistic now)
+* There is no usable stegosaurus model, so `SK_stegosaurus_Real` is the realistic Triceratops body reshaped:
+  the frill is removed (its rim tucked into the neck), the three horns are flattened into small bony bumps,
+  the hips and hind legs are raised into the high arched back, the head is smaller and lower, and the tail is
+  longer. This is one smooth warp of the whole mesh, so the skin cannot tear.
+* The back plates are our own (from our stegosaurus model), seated on the new back line, 1.7x bigger, with a
+  new natural plate material `MI_DinoSkin_Plates_stegosaurus`. Body material `MI_DinoTex_stegosaurus_Body`
+  (seat colour tint like the other Real dinos).
+* Own skeleton `SKEL_stegosaurus_Real`, stegosaurus animations copied and re-tracked
+  (`Dinos/Anim/stegosaurus_real/`). BPC_DinoVisual now uses Real meshes for all 5 species.
+* Tested in PIE on turntables: idle, roar and win play, seat colours show (img/A-real-stegosaurus.png).
+* Licence: derived from the D.art Triceratops, so it is CC-BY-NC like it (non-commercial only, CREDITS.md).
+  No tail spikes yet (our cartoon model has none either).
+
 ### 2026-12-19: realistic pteranodon and raptor
 * Pteranodon: the downloaded rigged pteranodon (dinomaster, CC-BY 4.0) was sculpted mid-flight. Its own skin
   weights were used to swing the legs down under the body (feet flat); the spread wings already match our rest
@@ -15,7 +29,7 @@ Own project: `C:/Users/DELL/Documents/Unreal Projects/Dino_overdrive`. Test benc
   longer tail. Every T-Rex bone is moved, turned and stretched onto designed raptor joints, stretching only
   between joints so nothing tears. Own skeleton, raptor animations re-tracked (img/A-real-raptor.png).
 * BPC_DinoVisual now uses Real meshes for 4 of 5 species (trex, triceratops, pteranodon, raptor).
-  Stegosaurus stays HD armored for now (its downloaded model is not usable, see the 19 Dec entry).
+  Stegosaurus stayed HD armored at that point (done in the entry above).
 * Credits added to CREDITS.md. Tested in PIE: idle and roar play on both.
 
 ### 2026-12-19 night: REPORT (overnight tasks 1 to 5 all done)
