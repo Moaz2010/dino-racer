@@ -3,6 +3,12 @@
 Own project: `D:/Unreal Engine/Projects/Dino_Overdrive/Dino_overdrive`. Test map: `Gameplay/Maps/L_GameplayTest`.
 
 ## Report (latest on top)
+### 2026-12-19: choose the winning score in the lobby
+* New `WinTarget` on the round manager (5, 10, 15 or 20; key R in the lobby, shown as "First to N (R)"; the world is
+  still key B). The match and the score bars use it. If a valid `SG_MatchSetup` has `WinScore` > 0 it is used instead,
+  so A's front end only has to write that field. Map choice: the 4 worlds (volcano, jungle, canyon, swamp) via B's theme.
+* The realistic look (Fab packs) stays local only in `Gameplay/Look` + `L_RaceReal` (not deleted, not in the repo).
+
 ### 2026-12-19: merged A and B, checkpoint gates, front-end flow (tasks 4 and 5)
 * Merged everything A and B pushed overnight into my project (all 5 realistic dinos, front end, podium, world, FX).
 * Checkpoints now spawn B's `World/Props/BP_CheckpointGate` (SetIndex when spawned, SetPassed(true) when the pack
