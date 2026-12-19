@@ -245,3 +245,14 @@ gamepads (no pad here): pads use the same InAxis / InPress path as the keyboards
 ## Notes
 - WBP_GameUI is now `ui_build.py` + `ui_upgrade.py` (in-place pass that keeps the graph variables).
 - DSL sources for every Blueprint are kept in `D:/Unreal Engine/Projects/Dino_Overdrive/_dsl/` (local).
+
+## Sat 19 Dec, local realistic look for all three themes (not delivered)
+
+- Used the newly installed Fab packs locally only. They are on C's PC and are not in the repo, and no delivered asset references them.
+- Jungle: the floor is now the WaterPlane lake material (`M_LakeWater_01_Inst`), with Dolerite cliffs, dead trees and stumps as scenery. The lava fires are off there.
+- Canyon: the floor is Megascans Rippled Sand with Dolerite cliffs and rocks, and no fires.
+- Volcano is unchanged (lava).
+- The local dresser (`Gameplay/Look/BP_WorldDresser`) picks floor and fires from the level name. New local maps: `Look/L_RaceReal_Jungle` and `Look/L_RaceReal_Canyon`.
+- The dresser also starts the IDA Medium Intensity music cue locally and silences the team loop. Fantasy, UI and announcer packs are not wired yet.
+- Verified: autopilot rounds on both maps, 0 errors.
+- Delivered game still uses `M_RealWater` for jungle water and our own music loop. The packs' licences must be checked before they go into the team repo.
