@@ -14,7 +14,7 @@ Needs a PC with a DirectX 12 GPU; one to four keyboard sets or gamepads.
 Only the listed maps are cooked, so local-only content (Fab packs, `Gameplay/Look`) is not in the build.
 Never ship `Config` files with a `SecurityToken=` line (local editor settings).
 
-## Known issue when packaging
+## Known issue when packaging (fixed: MultiUserClient is now disabled in the .uproject)
 The project is treated as code based because the editor-only `MultiUserClient` plugin is enabled, so UAT first compiles
 the editor target. Close the Unreal editor first (compiling needs several GB of free RAM), or disable that plugin in
 the .uproject (Edit > Plugins > search "Multi-User"). Alternative: in the editor use Platforms > Windows > Package Project.
