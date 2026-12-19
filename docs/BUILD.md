@@ -25,3 +25,10 @@ no `SecurityToken`), the guide, this file and a `Concept/` folder with the unfin
 Rebuild it any time with `_dsl/make_submission.py` (run with Python). Close the editor first if you also want the leftover
 locked files in the working project removed (the script already leaves them out of the copy).
 The video needs the **WmfMedia** plugin (already enabled in the .uproject; restart the editor once to load it).
+
+## Final additions (19 Dec)
+- Music: the provided mp3 tracks (decoded to WAV, `Gameplay/Audio/Music/MUSX_*`) are the default. Press N on the title screen to swap to the generated set. The choice is saved in the `Settings` slot (`SG_Settings.MusicSet`), selected by `BFL_Audio.MusicTrack`.
+- Title screen: Escape exits the game, C opens the concept video screen (1 = mesh concept, 2 = original concept, Esc back).
+- Every race starts with a 5 second fly-over of the track (`BP_RoundManager.IntroCam`); Start skips it.
+- Unused assets are moved, not deleted: the Submission folder keeps them in `_unused_assets/Content`.
+- First packaging attempt FAILED on this PC: UAT treats the project as code based and tries to compile `Dino_overdriveEditor`, but the Windows SDK 10.0.22621 is not installed (only about 2.8 GB RAM free with the editor open as well). Install the Windows 10/11 SDK (Visual Studio Installer) and rerun the command above, or package from a PC that has it.
