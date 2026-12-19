@@ -27,7 +27,7 @@ The Fab scenery packs are not included because of their licences and size. `docs
 | Keyboard 2 | Arrow keys | Right Shift | Right Ctrl |
 | Keyboard 3 | I J K L | U | O |
 | Keyboard 4 | Numpad 8 4 5 6 | Numpad 7 | Numpad 9 |
-| Gamepad (not tested on hardware) | Stick and triggers | A | X |
+|   Gamepad  | Stick and triggers | A | X |
 
 On the dino selection screen: **M** map, **R** target score, **T** number of AI racers, **G** walls. **Esc** returns to the menu during a match.
 
